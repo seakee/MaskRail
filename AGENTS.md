@@ -11,9 +11,10 @@
 3. [README.zh-CN.md](README.zh-CN.md)。
 4. [README.md](README.md)。
 5. [docs/zh-CN/development/project-structure.md](docs/zh-CN/development/project-structure.md)。
-6. 上级源码保管规则：`../plan/source-custody-policy.md`、`../plan/reference/README.md`。
-7. 上级工作区计划：`../plan/README.md`、`../plan/execution-task-table.md`、`../plan/open-source-roadmap.md`。
-8. 当前代码实现。
+6. 上级 Git 工作流：`../plan/git-workflow.md`。
+7. 上级源码保管规则：`../plan/source-custody-policy.md`、`../plan/reference/README.md`。
+8. 上级工作区计划：`../plan/README.md`、`../plan/execution-task-table.md`、`../plan/open-source-roadmap.md`。
+9. 当前代码实现。
 
 如果无法访问上级 `plan/`，先说明限制，再以本目录 README 和代码为准。
 
@@ -26,6 +27,18 @@ git@github.com:seakee/MaskRail.git
 ```
 
 它只承载已经开源或当前开源里程碑准备公开的能力。商业主站、商业 UI、SEO、转化文案、账号、计费、团队、云端处理、企业能力不得放入本目录。
+
+## Git 工作流
+
+在完整工作区中，`public/` 是根仓 `git@github.com:seakee/maskrail-workspace.git` 的子目录，也是开源仓的 subtree split 输入。
+
+硬性规则：
+
+- 日常开发和提交在根工作区完成，不在 `split/public-main` 上改代码。
+- 开源仓 `main` 只接收根工作区生成的 `public/` split 输出。
+- 未经用户明确批准，不执行 `git push public ...`。
+- 如果当前会话位于独立开源仓而无法访问 `../plan/`，只按开源仓边界处理本目录，不推断商业仓或根仓状态。
+- 涉及远端、发布、部署或 split 时，优先回到根工作区并读取 `../plan/git-workflow.md`。
 
 ## 当前开源阶段
 
@@ -123,6 +136,7 @@ pnpm mcp
 ## 发布与部署
 
 - 开源演示站来源必须是本目录。
+- 在根工作区中，开源演示站发布来源是 `public/` 的 split 输出，而不是手工维护的 split 分支。
 - Cloudflare Pages 推荐配置：Root directory `.`，Build command `pnpm build`，Output `apps/studio/dist`。
 - GitHub Pages workflow 位于 `.github/workflows/pages.yml`，后续是否保留以计划为准。
 - 每次发布前执行 `pnpm check`。

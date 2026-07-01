@@ -9,10 +9,11 @@ Claude 从 `public/` 启动时，按本文理解当前目录。
 3. [AGENTS.md](AGENTS.md)。
 4. [README.zh-CN.md](README.zh-CN.md)。
 5. [docs/zh-CN/development/project-structure.md](docs/zh-CN/development/project-structure.md)。
-6. `../plan/source-custody-policy.md`。
-7. `../plan/reference/README.md`。
-8. `../plan/execution-task-table.md`。
-9. `../plan/open-source-roadmap.md`。
+6. `../plan/git-workflow.md`。
+7. `../plan/source-custody-policy.md`。
+8. `../plan/reference/README.md`。
+9. `../plan/execution-task-table.md`。
+10. `../plan/open-source-roadmap.md`。
 
 ## 本目录职责
 
@@ -30,6 +31,16 @@ Claude 从 `public/` 启动时，按本文理解当前目录。
 - 商业主站页面。
 - 商业样式、SEO、落地页、转化文案。
 - 账号、计费、团队、云端队列、企业审计等商业闭源能力。
+
+## Git 工作流
+
+`public/` 在完整工作区中是开源仓 split 输入，不是独立开发源头。
+
+- 根工作区是事实源，日常开发和提交回到根工作区完成。
+- `split/public-main` 是生成分支，只用于推送到 `git@github.com:seakee/MaskRail.git` 的 `main`。
+- 不在 split 分支手工补代码，不把 split 分支合回根工作区。
+- 没有用户明确批准，不推送开源远端，不创建 release，不改部署配置。
+- 如果当前处于独立开源仓且无法访问上级 `plan/`，先说明上下文缺失，再按开源仓本身规则执行。
 
 ## 当前阶段
 
