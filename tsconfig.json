@@ -1,0 +1,17 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/core/tsconfig.json"
+    },
+    {
+      "path": "./packages/rules/tsconfig.json"
+    },
+    {
+      "path": "./apps/studio/tsconfig.app.json"
+    },
+    {
+      "path": "./apps/studio/tsconfig.node.json"
+    }
+  ]
+}

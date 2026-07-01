@@ -1,0 +1,92 @@
+import {
+  maskChinaId,
+  maskChinaPhone,
+  maskEmail,
+  maskFilePath,
+  maskIp,
+  type RedactionRule,
+  type RulePack,
+} from '@maskrail/core'
+
+type Replacement = NonNullable<RedactionRule['replace']>
+
+function token(placeholder: string, index: number) {
+  return `[REDACTED_${placeholder}_${index}]`
+}
+
+function replaceAssignedValue(value: string, replacement: string) {
+  return value.replace(/([:=]\s*["']?)([^"'\s,}#;]+)(["']?)/, `$1${replacement}$3`)
+}
+
+function replaceQuotedField(value: string, replacement: string) {
+  return value.replace(/(:\s*")([\s\S]*)(")$/i, `$1${replacement}$3`)
+}
+
+function digitsOnly(value: string) {
+  return value.replace(/\D/g, '')
+}
+
+function assigned(placeholder: string): Replacement {
+  return (value, index) => replaceAssignedValue(value, token(placeholder, index))
+}
+
+const replacements: Record<string, Replacement> = {
+  email: (value) => maskEmail(value),
+  ipv4: (value) => maskIp(value),
+  'private-ipv4': (value) => maskIp(value),
+  'file-path': (value) => maskFilePath(value),
+  'china-mobile-phone': (value) => maskChinaPhone(value),
+  'china-id-card': (value) => maskChinaId(value),
+  'authorization-header': (value, index) =>
+    value.replace(/(Authorization\s*:\s*)(.+)/i, `$1[REDACTED_AUTHORIZATION_${index}]`),
+  'basic-auth-header': (value, index) =>
+    value.replace(/(Authorization\s*:\s*Basic\s+).+/i, `$1[REDACTED_BASIC_AUTH_${index}]`),
+  'bearer-token': (value, index) => value.replace(/Bearer\s+.+/i, `Bearer [REDACTED_BEARER_TOKEN_${index}]`),
+  'cookie-header': (value, index) => value.replace(/(Cookie\s*:\s*)(.+)/i, `$1[REDACTED_COOKIE_${index}]`),
+  'private-key-block': (_value, index) => `[REDACTED_PRIVATE_KEY_${index}]`,
+  'env-secret-line': assigned('ENV_SECRET'),
+  'structured-secret-field': assigned('SECRET_FIELD'),
+  'oauth-client-secret': assigned('OAUTH_CLIENT_SECRET'),
+  'session-id': assigned('SESSION_ID'),
+  'token-assignment': assigned('TOKEN'),
+  'generic-api-key': assigned('API_KEY'),
+  'aws-secret-access-key': assigned('AWS_SECRET_ACCESS_KEY'),
+  'aws-session-token': assigned('AWS_SESSION_TOKEN'),
+  'cloudflare-api-token': assigned('CLOUDFLARE_API_TOKEN'),
+  'sentry-auth-token': assigned('SENTRY_AUTH_TOKEN'),
+  'npmrc-auth-token': (value, index) =>
+    value.replace(/(:_authToken\s*=\s*)[A-Za-z0-9._-]+/i, `$1${token('NPM_AUTH_TOKEN', index)}`),
+  'google-service-account-private-key': (value, index) =>
+    replaceQuotedField(value, token('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY', index)),
+  'google-service-account-client-email': (value) =>
+    replaceQuotedField(value, maskEmail(value.match(/"([^"]+@[^"]+)"/)?.[1] ?? value)),
+  'kubernetes-secret-data-field': (value, index) =>
+    value.replace(/(^\s*[A-Za-z0-9_.-]+\s*:\s*)([A-Za-z0-9+/=]{12,})/m, `$1${token('KUBERNETES_SECRET_DATA', index)}`),
+  'aws-access-key-id': (value, index) =>
+    /^(AKIA|ASIA)/.test(value) ? `${value.slice(0, 4)}[REDACTED_AWS_ACCESS_KEY_ID_${index}]` : value,
+  'url-with-query': (value, index) => value.replace(/\?.+$/, `?[REDACTED_QUERY_${index}]`),
+  'nginx-request-target-query': (value, index) =>
+    value.replace(/(\s+\S+?)\?([^\s]+)/, `$1?[REDACTED_QUERY_${index}]`),
+  'account-id': (value, index) =>
+    value.replace(/([:=]\s*["']?)([A-Za-z0-9._-]{6,})(["']?)/, `$1[REDACTED_ACCOUNT_ID_${index}]$3`),
+  'ssh-public-key': (value, index) =>
+    value.replace(/^(ssh-[a-z0-9-]+|ecdsa-[a-z0-9-]+)\s+.+/i, `$1 [REDACTED_SSH_PUBLIC_KEY_${index}]`),
+  'openai-api-key': (value, index) =>
+    value.startsWith('sk-') ? `sk-[REDACTED_OPENAI_API_KEY_${index}]` : token('OPENAI_API_KEY', index),
+  'anthropic-api-key': (value, index) =>
+    value.startsWith('sk-ant-') ? `sk-ant-[REDACTED_ANTHROPIC_API_KEY_${index}]` : token('ANTHROPIC_API_KEY', index),
+  'stripe-secret-key': (value, index) =>
+    value.replace(/^(sk|rk)_(live|test)_/i, `$1_$2_[REDACTED_STRIPE_SECRET_KEY_${index}]`),
+  'slack-token': (value, index) => value.replace(/^(xox[a-z]-)/i, `$1[REDACTED_SLACK_TOKEN_${index}]`),
+  'payment-card-number': (value, index) => `[REDACTED_CARD_${index}_LAST4_${digitsOnly(value).slice(-4)}]`,
+}
+
+export function withRuleReplacements(pack: RulePack): RulePack {
+  return {
+    ...pack,
+    rules: pack.rules.map((rule) => ({
+      ...rule,
+      replace: replacements[rule.id] ?? rule.replace,
+    })),
+  }
+}

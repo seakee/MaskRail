@@ -1,0 +1,32 @@
+# MaskRail Docs
+
+Start here when you want to understand how MaskRail works, how to run it, or how to extend its redaction rules.
+
+## Product
+
+- [Capabilities](./product/capabilities.md)
+- [Privacy model](./product/privacy-model.md)
+- [How local processing works](./product/how-local-processing-works.md)
+
+## Tools
+
+- [CLI](./tools/cli.md)
+- [MCP](./tools/mcp.md)
+
+## Deployment
+
+- [Self-hosting](./deployment/self-hosting.md)
+- [GitHub Pages deployment](./deployment/github-pages.md)
+
+## Development
+
+- [Project structure](./development/project-structure.md)
+- [Rule authoring](./development/rule-authoring.md)
+- [Rule coverage](./development/rule-coverage.md)
+
+## Legal and Policy
+
+- [Privacy](./legal/privacy.md)
+- [Security](./legal/security.md)
+- [Trademark](./legal/trademark.md)
+- [License](./legal/license.md)

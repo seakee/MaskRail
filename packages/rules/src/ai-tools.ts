@@ -1,0 +1,47 @@
+import type { RulePack } from '@maskrail/core'
+
+export const aiToolsPack: RulePack = {
+  id: 'ai-tools',
+  name: 'AI Tools',
+  description: 'Claude Code, Codex, MCP, and AI developer tool logs.',
+  defaultEnabled: true,
+  examples: ['mcp_server_token=abcdefghijklmnopqrstuvwxyz123456', 'CODEX_SESSION_ID=sess_abcdefghijklmnopqrstuvwxyz123456'],
+  rules: [
+    {
+      id: 'mcp-server-token',
+      name: 'MCP Server Token',
+      description: 'MCP server token assignment.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /["']?\b(?:mcp[_-]?server[_-]?token|mcp[_-]?token)\b["']?\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}["']?/gi,
+      placeholder: 'MCP_TOKEN',
+      priority: 65,
+      preserve: 'structure',
+      examples: ['mcp_server_token=abcdefghijklmnopqrstuvwxyz123456'],
+    },
+    {
+      id: 'ai-tool-session-id',
+      name: 'AI Tool Session ID',
+      description: 'Claude Code or Codex-style session identifier.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /["']?\b(?:CODEX_SESSION_ID|CLAUDE_SESSION_ID|claude[_-]?session[_-]?id|codex[_-]?session[_-]?id)\b["']?\s*[:=]\s*["']?[A-Za-z0-9._-]{16,}["']?/g,
+      placeholder: 'AI_TOOL_SESSION_ID',
+      priority: 60,
+      preserve: 'structure',
+      examples: ['CODEX_SESSION_ID=sess_abcdefghijklmnopqrstuvwxyz123456'],
+    },
+    {
+      id: 'mcp-config-command-env',
+      name: 'MCP Config Secret Env',
+      description: 'MCP config environment value using a sensitive variable name.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /["']?\b(?:MCP_[A-Z0-9_]*(?:TOKEN|SECRET|API_KEY|PASSWORD)|[A-Z0-9_]*_MCP_(?:TOKEN|SECRET|API_KEY|PASSWORD))\b["']?\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}["']?/g,
+      placeholder: 'MCP_ENV_SECRET',
+      priority: 62,
+      preserve: 'structure',
+      examples: ['MCP_SERVER_API_KEY=abcdefghijklmnopqrstuvwxyz123456'],
+    },
+  ],
+}

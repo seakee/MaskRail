@@ -1,0 +1,54 @@
+# Project Structure
+
+MaskRail is a pnpm workspace with one browser app and several local-first packages.
+
+For product behavior and user-facing capability boundaries, see [Capabilities](../product/capabilities.md). This page covers the code layout and dependency flow.
+
+## Workspace layout
+
+- `apps/studio`: Vite React app for browser-local log and rule workflows.
+- `packages/core`: pure TypeScript scan, risk, mask, and redact engine.
+- `packages/rules`: built-in rule packs and rule-specific replacements.
+- `packages/local-files`: local text-file adapter shared by CLI and MCP.
+- `packages/cli`: command-line entrypoint for local file scanning and redaction.
+- `packages/mcp`: JSON-RPC MCP-style local file tools for agents.
+- `docs`: repository documentation that also backs Studio documentation topics.
+
+## Dependency flow
+
+Dependencies should flow in one direction:
+
+```txt
+apps/studio -> packages/core, packages/rules
+packages/rules -> packages/core
+packages/local-files -> packages/core, packages/rules
+packages/cli -> packages/local-files
+packages/mcp -> packages/local-files
+```
+
+`packages/core` should stay browser-safe and Node-independent. `packages/local-files`, `packages/cli`, and `packages/mcp` are the Node-specific boundary.
+
+## Studio organization
+
+- `src/App.tsx`: application shell, navigation state, SEO metadata, and footer.
+- `src/routes.tsx`: lazy page imports and route metadata.
+- `src/components`: shared UI pieces such as links, headers, notices, and finding lists.
+- `src/content`: static page data that is easier to maintain outside render components.
+- `src/features`: feature-specific helpers and hooks with focused tests.
+- `src/pages`: route-level page components.
+- `src/i18n`: supported locales and message catalogs.
+- `src/utils`: small browser utilities such as clipboard and downloads.
+
+## Common commands
+
+Run these from the repository root:
+
+```bash
+pnpm dev
+pnpm lint
+pnpm test
+pnpm build
+pnpm check
+```
+
+Use `pnpm check` before publishing or opening a pull request.

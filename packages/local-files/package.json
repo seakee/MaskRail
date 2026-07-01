@@ -1,0 +1,13 @@
+{
+  "name": "@maskrail/local-files",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@maskrail/core": "workspace:*",
+    "@maskrail/rules": "workspace:*"
+  }
+}

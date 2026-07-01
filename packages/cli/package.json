@@ -1,0 +1,15 @@
+{
+  "name": "@maskrail/cli",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "bin": {
+    "maskrail": "./src/index.js"
+  },
+  "dependencies": {
+    "@maskrail/local-files": "workspace:*"
+  }
+}

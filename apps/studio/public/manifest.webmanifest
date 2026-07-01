@@ -1,0 +1,17 @@
+{
+  "name": "MaskRail",
+  "short_name": "MaskRail",
+  "description": "Open-source browser-only text redaction tools for logs and developer secrets.",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "64x64",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

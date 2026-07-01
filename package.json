@@ -1,0 +1,23 @@
+{
+  "name": "maskrail",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.5.2",
+  "scripts": {
+    "dev": "pnpm --filter @maskrail/studio dev",
+    "build": "tsc -b && pnpm --filter @maskrail/studio build",
+    "preview": "pnpm --filter @maskrail/studio preview",
+    "test": "vitest run --config apps/studio/vite.config.ts",
+    "typecheck": "tsc -b",
+    "lint": "tsc -b --pretty false",
+    "check": "pnpm lint && pnpm test && pnpm build",
+    "cli": "tsc -b packages/core packages/rules && node packages/cli/src/index.js",
+    "mcp": "tsc -b packages/core packages/rules && node packages/mcp/src/index.js"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.8"
+  }
+}

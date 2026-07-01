@@ -1,0 +1,41 @@
+node_modules/
+.pnpm-store/
+dist/
+apps/*/dist/
+packages/*/dist/
+coverage/
+out/
+*.tsbuildinfo
+
+# local env and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# framework and deployment caches
+.next/
+.astro/
+.turbo/
+.wrangler/
+.vercel/
+.netlify/
+
+# test and browser reports
+playwright-report/
+test-results/
+blob-report/
+
+.idea/
+.vscode/
+.playwright-mcp/
+.agents/
+.claude/
+
+.DS_Store
+*.log
+
+bin/tmp/

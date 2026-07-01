@@ -1,0 +1,131 @@
+# MaskRail
+
+MaskRail 是一个本地优先的文本脱敏工作台，面向需要分享日志、配置片段、请求转储和支持文件的开发者。
+
+所有处理都发生在你的机器上。Studio 在浏览器中运行，CLI 和 MCP 工具读取本地文件并写出本地脱敏结果。无需账号，没有上传流程，也没有托管处理服务。
+
+> 发布前，先脱敏。
+
+## 你可以用它做什么
+
+- 清理日志、调用栈、`.env` 文件、请求转储、JSON、YAML、Docker Compose 片段和支持包。
+- 在新增或调整检测规则前测试规则包。
+- 在 shell、CI 或本地自动化流程中对本地文本文件做脱敏。
+
+内置规则覆盖常见开发者泄露模式，包括 API key、Bearer token、JWT、Cookie、Authorization header、GitHub token、AI 服务 key、云凭据、Stripe key、疑似支付卡号、Webhook URL、数据库 URL、Redis URL、邮箱、IP、本地路径、私钥和中国本地身份格式。
+
+详细说明见 [功能能力](docs/zh-CN/product/capabilities.md) 和 [规则覆盖](docs/zh-CN/development/rule-coverage.md)。
+
+## 文档
+
+浏览器应用内置 `/docs` 文档区。Markdown 文档也已经按语言整理，方便后续单独托管文档站：
+
+- [English docs](docs/en/)
+- [简体中文文档](docs/zh-CN/)
+
+常用入口：
+
+- [自部署](docs/zh-CN/deployment/self-hosting.md)
+- [GitHub Pages 部署](docs/zh-CN/deployment/github-pages.md)
+- [CLI](docs/zh-CN/tools/cli.md)
+- [MCP](docs/zh-CN/tools/mcp.md)
+- [规则编写](docs/zh-CN/development/rule-authoring.md)
+- [隐私模型](docs/zh-CN/product/privacy-model.md)
+
+## 项目结构
+
+MaskRail 是一个 monorepo，包含三个主要使用界面：
+
+- `apps/studio`：浏览器工作台，用于日志脱敏和规则测试。
+- `packages/cli` 和 `packages/mcp`：面向 shell、CI 和本地自动化流程的文件路径工具。
+
+共享包：
+
+- `packages/core`：扫描和脱敏引擎。
+- `packages/rules`：内置规则包。
+- `packages/local-files`：CLI 和 MCP 共用的本地文件适配器。
+
+包边界和依赖流向见 [项目结构](docs/zh-CN/development/project-structure.md)。
+
+## 隐私模型
+
+MaskRail 遵循一个简单原则：原始内容应留在浏览器运行时或本地文件中。
+
+- Studio 在浏览器中处理文本输入。
+- CLI 和 MCP 工具返回路径、数量和摘要，而不是原始命中值。
+- service worker 只缓存同源静态应用资源。
+- MaskRail 不会把用户内容写入 `localStorage`。
+
+参见 [隐私](PRIVACY.zh-CN.md)、[安全](SECURITY.zh-CN.md)、[隐私模型](docs/zh-CN/product/privacy-model.md) 和 [本地处理机制](docs/zh-CN/product/how-local-processing-works.md)。
+
+## 本地运行
+
+```bash
+corepack enable
+pnpm install
+pnpm dev
+```
+
+构建并检查：
+
+```bash
+pnpm check
+```
+
+本地文件脱敏：
+
+```bash
+pnpm cli -- redact --in ./server.log --out ./server.sanitized.log
+```
+
+启动本地 MCP server：
+
+```bash
+pnpm mcp
+```
+
+## 部署
+
+构建 Studio 静态应用：
+
+```bash
+pnpm build
+```
+
+静态输出位于 `apps/studio/dist/`。
+
+GitHub Pages 项目站点：
+
+```bash
+VITE_BASE_PATH=/<repo-name>/ pnpm build
+cp apps/studio/dist/index.html apps/studio/dist/404.html
+```
+
+仓库包含 `.github/workflows/pages.yml`，会在 `main` 上自动执行。参见 [GitHub Pages 部署](docs/zh-CN/deployment/github-pages.md)。
+
+## 官方版本与自部署
+
+源代码开源且可自部署。
+
+公开自部署版本必须使用自己的品牌，不得暗示自己是官方托管版本。参见 [商标](TRADEMARK.zh-CN.md)。
+
+## 贡献
+
+欢迎贡献新规则、误报报告、漏报报告、UI 改进、文档，以及已经移除敏感值的真实示例。
+
+参见 [贡献指南](CONTRIBUTING.zh-CN.md) 和 [规则编写](docs/zh-CN/development/rule-authoring.md)。
+
+## 安全
+
+不要在公开 issue 中报告安全问题。参见 [安全](SECURITY.zh-CN.md)。
+
+MaskRail 可以降低意外泄露风险，但无法保证完美检测。发布前请始终复查导出内容。
+
+## Roadmap
+
+- 更好的规则调优和示例。
+- 更多开发者专用规则包。
+
+## 许可证
+
+AGPL-3.0-only。参见 [LICENSE](LICENSE)。中文说明见 [许可证](docs/zh-CN/legal/license.md)。

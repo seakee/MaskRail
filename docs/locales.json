@@ -1,0 +1,19 @@
+{
+  "defaultLocale": "en",
+  "locales": [
+    {
+      "id": "en",
+      "name": "English",
+      "nativeName": "English",
+      "path": "en/",
+      "status": "complete"
+    },
+    {
+      "id": "zh-CN",
+      "name": "Simplified Chinese",
+      "nativeName": "简体中文",
+      "path": "zh-CN/",
+      "status": "complete"
+    }
+  ]
+}
