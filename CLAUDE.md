@@ -9,8 +9,10 @@ Claude 从 `public/` 启动时，按本文理解当前目录。
 3. [AGENTS.md](AGENTS.md)。
 4. [README.zh-CN.md](README.zh-CN.md)。
 5. [docs/zh-CN/development/project-structure.md](docs/zh-CN/development/project-structure.md)。
-6. `../plan/execution-task-table.md`。
-7. `../plan/open-source-roadmap.md`。
+6. `../plan/source-custody-policy.md`。
+7. `../plan/reference/README.md`。
+8. `../plan/execution-task-table.md`。
+9. `../plan/open-source-roadmap.md`。
 
 ## 本目录职责
 
@@ -33,12 +35,13 @@ Claude 从 `public/` 启动时，按本文理解当前目录。
 
 首版公开目标是 M1 文本脱敏 MVP。不要因为当前代码已有图片/PDF 页面，就默认它们可以进入首版公开范围。图片打码是 M4，PDF 脱敏打码是 M5。
 
+删除、裁剪或迁移未开源能力前，必须先按 `../plan/source-custody-policy.md` 归档到 `../plan/reference/`，或确认已有恢复审计和重建笔记。
+
 当前与本目录直接相关的优先任务：
 
 - `MR-M0-04` 初始化 `public/` 远程仓库。
-- `MR-M1-01` 盘点 `public/` 当前能力。
-- `MR-M1-02` 到 `MR-M1-06` 收敛文本脱敏开源 MVP。
 - `MR-M1-07` 配置开源演示站自动部署。
+- `MR-M1-08` 发布 `v0.1.0` 文本脱敏 MVP。
 
 ## 执行规则
 
@@ -46,6 +49,7 @@ Claude 从 `public/` 启动时，按本文理解当前目录。
 - 编辑文件用 patch。
 - 保持包边界：`core` 浏览器安全，Node 能力留在 `local-files`、`cli`、`mcp`。
 - 文档要与当前开源阶段一致。
+- 未开源能力参考源码不在 `public/` 长期保管。
 - 处理敏感示例时只使用已脱敏样本。
 
 ## 验证

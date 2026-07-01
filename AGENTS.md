@@ -11,8 +11,9 @@
 3. [README.zh-CN.md](README.zh-CN.md)。
 4. [README.md](README.md)。
 5. [docs/zh-CN/development/project-structure.md](docs/zh-CN/development/project-structure.md)。
-6. 上级工作区计划：`../plan/README.md`、`../plan/execution-task-table.md`、`../plan/open-source-roadmap.md`。
-7. 当前代码实现。
+6. 上级源码保管规则：`../plan/source-custody-policy.md`、`../plan/reference/README.md`。
+7. 上级工作区计划：`../plan/README.md`、`../plan/execution-task-table.md`、`../plan/open-source-roadmap.md`。
+8. 当前代码实现。
 
 如果无法访问上级 `plan/`，先说明限制，再以本目录 README 和代码为准。
 
@@ -31,9 +32,8 @@ git@github.com:seakee/MaskRail.git
 当前主线来自 `../plan/execution-task-table.md`：
 
 - `MR-M0-04` 初始化 `public/` 远程仓库。
-- `MR-M1-01` 盘点 `public/` 当前能力，确认文本 MVP 裁剪范围。
-- `MR-M1-02` 到 `MR-M1-06` 收敛文本脱敏开源 MVP。
 - `MR-M1-07` 配置开源演示站自动部署。
+- `MR-M1-08` 发布 `v0.1.0` 文本脱敏 MVP。
 - M0：目录治理和仓库初始化。
 - M1：文本脱敏开源 MVP。
 - M4：图片打码 MVP，后续阶段。
@@ -50,6 +50,8 @@ M1 首版开源目标：
 - 文本脱敏、自部署、CLI/MCP、规则文档
 
 M1 首版只承载文本脱敏能力。图片打码与 PDF 脱敏打码属于后续开源里程碑，不得在本目录恢复为已发布能力。
+
+如果需要删除、裁剪或迁移任何未开源能力，先检查并更新 `../plan/reference/`。没有参考源码归档或恢复审计时，不要直接删除能力实现。
 
 ## 工程结构
 
@@ -82,6 +84,7 @@ packages/mcp -> packages/local-files
 - 文件编辑使用 `apply_patch`。
 - 不要把商业能力引入 `public/`。
 - 不要在 M1 未完成前公开宣传图片/PDF 实现为开源能力。
+- 未开源能力参考源码不放在 `public/` 长期暂存；归档位置是 `../plan/reference/`。
 - CLI/MCP 不应返回原始敏感命中值。
 - 不要把真实敏感内容写入测试、文档或对话。
 
