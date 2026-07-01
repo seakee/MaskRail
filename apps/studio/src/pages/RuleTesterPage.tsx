@@ -19,10 +19,84 @@ const categoryLabels = [
   ['rules.category.database', '2'],
 ] as const satisfies readonly (readonly [MessageKey, string])[]
 
+const zhCategoryLabels: Partial<Record<MessageKey, string>> = {
+  'rules.category.webhook': 'Webhook',
+  'rules.category.cloud': '云服务',
+  'rules.category.aiApi': 'AI API',
+  'rules.category.china': '中国',
+  'rules.category.payments': '支付',
+  'rules.category.devops': 'DevOps',
+  'rules.category.database': '数据库',
+}
+
 const packIcons = ['▱', '◉', 'GH', '☁', '▰', '💳', '▣', '⎈', 'N', 'ENV', '⌁', '⌬', '🇨🇳']
 const sampleAwsAccessKey = `AKIA${'A'.repeat(16)}`
 const sampleAwsSecretKey = 'A'.repeat(40)
 const sampleSlackWebhook = ['https://hooks.slack.com', 'services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/')
+const sampleOpenAiKey = `sk-proj-${'a'.repeat(24)}`
+
+const zhRulePackLabels: Record<string, { name: string; description: string }> = {
+  general: {
+    name: '通用',
+    description: '常见令牌、请求头、邮箱、IP、文件路径、URL、域名、时间戳和版本号。',
+  },
+  'ai-api': {
+    name: 'AI API',
+    description: 'OpenAI 兼容服务和 AI 编程工具的 API Key。',
+  },
+  'ai-tools': {
+    name: 'AI 工具',
+    description: 'Claude Code、Codex、MCP 和 AI 开发工具日志。',
+  },
+  github: {
+    name: 'GitHub',
+    description: 'GitHub 个人访问令牌、细粒度令牌和 OAuth 令牌。',
+  },
+  cloud: {
+    name: '云服务',
+    description: '云服务凭证和连接字符串。',
+  },
+  payments: {
+    name: '支付',
+    description: '支付服务商密钥和账单服务凭证。',
+  },
+  docker: {
+    name: 'Docker',
+    description: '日志或 compose 文件中常见的容器与基础设施密钥。',
+  },
+  kubernetes: {
+    name: 'Kubernetes',
+    description: 'Kubernetes Secret 清单和 kubeconfig 凭证。',
+  },
+  nginx: {
+    name: 'Nginx',
+    description: 'Nginx 与反向代理访问日志中常见的请求密钥。',
+  },
+  env: {
+    name: 'ENV',
+    description: '.env 和 shell 风格的敏感变量赋值。',
+  },
+  web: {
+    name: 'Web',
+    description: 'Web 请求、会话、OAuth 和前端配置值。',
+  },
+  webhook: {
+    name: 'Webhook',
+    description: '常见服务的 Webhook URL 和机器人令牌。',
+  },
+  china: {
+    name: '中国',
+    description: '中国大陆常见个人敏感信息模式。',
+  },
+}
+
+function getRulePackLabel(pack: { id: string; name: string; description: string }, locale: string) {
+  return locale === 'zh-CN' ? (zhRulePackLabels[pack.id] ?? pack) : pack
+}
+
+function getCategoryLabel(key: MessageKey, locale: string, translate: (key: MessageKey) => string) {
+  return locale === 'zh-CN' ? (zhCategoryLabels[key] ?? translate(key)) : translate(key)
+}
 
 function countRulesByRisk(findings: Finding[]) {
   return findings.reduce(
@@ -39,10 +113,10 @@ function riskClass(risk: RiskLevel) {
 }
 
 export function RuleTesterPage() {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const defaultPackIds = useMemo(() => rulePacks.filter((pack) => pack.defaultEnabled).map((pack) => pack.id), [])
   const [input, setInput] = useState(
-    `aws_access_key_id = ${sampleAwsAccessKey}\naws_secret_access_key = ${sampleAwsSecretKey}\nopenai_api_key = sk-live-51H8...aZ9p\ndatabase_url = postgres://user:pass@db.example.com:5432/app\nslack_webhook_url = ${sampleSlackWebhook}\nproprietary_token = prop_7c9f1a2b3d4e5f67890abcde\ncontact_email = alice@example.com\nphone_cn = +86 138 0013 8000`,
+    `aws_access_key_id = ${sampleAwsAccessKey}\naws_secret_access_key = ${sampleAwsSecretKey}\nopenai_api_key = ${sampleOpenAiKey}\ndatabase_url = postgres://user:pass@db.example.com:5432/app\nslack_webhook_url = ${sampleSlackWebhook}\nproprietary_token = prop_7c9f1a2b3d4e5f67890abcde\ncontact_email = alice@example.com\nphone_cn = +86 138 0013 8000`,
   )
   const [enabledPackIds, setEnabledPackIds] = useState(defaultPackIds)
   const [findings, setFindings] = useState<Finding[]>([])
@@ -51,6 +125,7 @@ export function RuleTesterPage() {
   const [copied, setCopied] = useState(false)
 
   const selectedPack = rulePacks.find((pack) => pack.id === selectedPackId) ?? rulePacks[0]
+  const selectedPackLabel = selectedPack ? getRulePackLabel(selectedPack, locale) : { name: '', description: '' }
   const stats = countRulesByRisk(findings)
 
   function runTest() {
@@ -81,14 +156,14 @@ export function RuleTesterPage() {
 
   return (
     <>
-      <PageHeader eyebrow={t('rules.eyebrow')} title="Rule Packs" description={t('rules.description')} />
+      <PageHeader eyebrow={t('rules.eyebrow')} title={t('rules.title')} description={t('rules.description')} />
       <LocalOnlyNotice />
 
       <section className="rules-shell">
         <aside className="panel rules-sidebar">
           {categoryLabels.map(([nameKey, count], index) => (
             <button key={nameKey} className={`rules-nav-item ${index === 0 ? 'active' : ''}`}>
-              <span>{t(nameKey)}</span>
+              <span>{getCategoryLabel(nameKey, locale, t)}</span>
               <strong>{count}</strong>
             </button>
           ))}
@@ -101,26 +176,29 @@ export function RuleTesterPage() {
 
         <div>
           <div className="rule-pack-grid">
-            {rulePacks.map((pack, index) => (
-              <article key={pack.id} className="card rule-pack-card">
-                <span className={`icon-box ${index % 3 === 1 ? 'orange' : index % 3 === 2 ? 'green' : ''}`}>{packIcons[index] ?? '▦'}</span>
-                <button className="link-button" onClick={() => setSelectedPackId(pack.id)} style={{ textAlign: 'left' }}>
-                  <strong style={{ display: 'block', color: '#081334' }}>{pack.name}</strong>
-                  <small className="muted">{pack.description}</small>
-                  <small className="muted" style={{ display: 'block', marginTop: 8 }}>
-                    {t('rules.ruleCount', { count: pack.rules.length })}
-                  </small>
-                </button>
-                <label className="switch">
-                  <input
-                    type="checkbox"
-                    checked={enabledPackIds.includes(pack.id)}
-                    onChange={(event) => togglePack(pack.id, event.currentTarget.checked)}
-                  />
-                  <span />
-                </label>
-              </article>
-            ))}
+            {rulePacks.map((pack, index) => {
+              const packLabel = getRulePackLabel(pack, locale)
+              return (
+                <article key={pack.id} className="card rule-pack-card">
+                  <span className={`icon-box ${index % 3 === 1 ? 'orange' : index % 3 === 2 ? 'green' : ''}`}>{packIcons[index] ?? '▦'}</span>
+                  <button className="link-button" onClick={() => setSelectedPackId(pack.id)} style={{ textAlign: 'left' }}>
+                    <strong style={{ display: 'block', color: '#081334' }}>{packLabel.name}</strong>
+                    <small className="muted">{packLabel.description}</small>
+                    <small className="muted" style={{ display: 'block', marginTop: 8 }}>
+                      {t('rules.ruleCount', { count: pack.rules.length })}
+                    </small>
+                  </button>
+                  <label className="switch">
+                    <input
+                      type="checkbox"
+                      checked={enabledPackIds.includes(pack.id)}
+                      onChange={(event) => togglePack(pack.id, event.currentTarget.checked)}
+                    />
+                    <span />
+                  </label>
+                </article>
+              )
+            })}
           </div>
 
           <section className="tester-grid">
@@ -130,7 +208,7 @@ export function RuleTesterPage() {
               <div className="pill-row">
                 {enabledPackIds.slice(0, 5).map((id) => (
                   <span key={id} className="badge">
-                    {rulePacks.find((pack) => pack.id === id)?.name ?? id} ×
+                    {getRulePackLabel(rulePacks.find((pack) => pack.id === id) ?? { id, name: id, description: '' }, locale).name} ×
                   </span>
                 ))}
               </div>
@@ -181,7 +259,7 @@ export function RuleTesterPage() {
           </section>
 
           <section className="panel" style={{ marginTop: '1rem' }}>
-            <h2>{t('rules.detailsTitle', { name: selectedPack?.name ?? '' })}</h2>
+            <h2>{t('rules.detailsTitle', { name: selectedPackLabel.name })}</h2>
             <table className="result-table">
               <thead>
                 <tr>

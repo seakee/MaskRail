@@ -1189,6 +1189,7 @@ button.button {
 }
 
 .mock-diff pre {
+  min-width: 0;
   min-height: 8rem;
   margin: 0;
   border-radius: 0;
@@ -1196,6 +1197,9 @@ button.button {
   color: #172033;
   background: #fff;
   font-size: 0.73rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .diff-arrow {

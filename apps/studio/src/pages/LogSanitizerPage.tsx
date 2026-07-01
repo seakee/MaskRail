@@ -12,14 +12,15 @@ const sampleSlackWebhook = ['https://hooks.slack.com', 'services', 'T00000000', 
 const sampleAwsAccessKey = `AKIA${'A'.repeat(16)}`
 const sampleAwsSecretKey = 'A'.repeat(40)
 const sampleGithubToken = `ghp_${'a'.repeat(24)}`
+const sampleOpenAiKey = `sk-proj-${'a'.repeat(24)}`
 const sampleStripeSecret = ['sk', 'live', '51H8...aZ9p'].join('_')
 
 const sampleLog = `2025-05-15T10:21:42Z INFO  User login
 user: alice@example.com
 ip: 192.168.1.108
 method: POST /api/v1/login
-Authorization: Bearer sk-live-51H8...aZ9p
-OpenAI API Key: sk-live-51H8...aZ9p
+Authorization: Bearer ${sampleOpenAiKey}
+OpenAI API Key: ${sampleOpenAiKey}
 JWT: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 Cookie: sessionid=abc123def4567890abcdef
 database_url: postgres://user:pass@db.example.com:5432/app
