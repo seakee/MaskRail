@@ -1,0 +1,289 @@
+import { expect, test } from '@playwright/test'
+
+const routes = [
+  ['/', '分享前先处理日志和开发者文本。'],
+  ['/log-sanitizer', '发布前扫描日志并脱敏密钥。'],
+  ['/rules', '在本地测试规则包。'],
+  ['/docs', 'MaskRail 文档'],
+  ['/docs/getting-started', '本地运行 MaskRail'],
+  ['/docs/cli', '从命令行脱敏本地文件'],
+  ['/docs/mcp', '本地文件工具'],
+  ['/docs/rules', '规则包与规则编写'],
+  ['/docs/github-pages', '发布开源演示站'],
+  ['/privacy', '不上传。无需账号。不收集内容。'],
+  ['/security', '本地优先的安全模型，并明确边界。'],
+  ['/self-hosting', '将 MaskRail 部署为静态浏览器应用。'],
+  ['/how-local-processing-works', '浏览器本地处理如何工作。'],
+] as const
+
+for (const viewport of [
+  { name: 'desktop', width: 1440, height: 1000 },
+  { name: 'tablet', width: 1024, height: 768 },
+  { name: 'mobile', width: 390, height: 844 },
+  { name: 'narrow', width: 360, height: 640 },
+]) {
+  test(`all routes fit the ${viewport.name} viewport`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+
+    for (const [path, heading] of routes) {
+      await page.goto(`${path}?lang=zh-CN`)
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+      const dimensions = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }))
+      expect(dimensions.scrollWidth, path).toBe(dimensions.clientWidth)
+    }
+
+    if (viewport.width <= 900) {
+      await page.goto('/?lang=zh-CN')
+      await expect(page.getByRole('heading', { level: 1, name: routes[0][1] })).toBeVisible()
+      const headerHeight = await page.locator('.site-header').evaluate((element) => element.getBoundingClientRect().height)
+      expect(headerHeight).toBeLessThanOrEqual(80)
+    }
+  })
+}
+
+test('desktop and tablet headers stay on one row without clipped navigation', async ({ page }) => {
+  for (const viewport of [
+    { name: 'desktop', width: 1440, height: 1000 },
+    { name: 'tablet', width: 1024, height: 768 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await page.goto('/log-sanitizer?lang=zh-CN')
+
+    await expect(page.locator('.menu-toggle'), viewport.name).toBeHidden()
+    const primaryNav = page.getByRole('navigation', { name: '主导航' })
+    await expect(primaryNav.getByRole('link', { name: '首页' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: '工具' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: '文档' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: '隐私' }), viewport.name).toBeVisible()
+
+    const layout = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const box = document.querySelector(selector)?.getBoundingClientRect()
+        if (!box) return null
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height }
+      }
+      return {
+        header: rect('.site-header'),
+        inner: rect('.site-header-inner'),
+        brand: rect('.site-header-inner > .brand'),
+        navigation: rect('.header-navigation'),
+        nav: rect('.site-nav'),
+        controls: rect('.header-controls'),
+        links: [...document.querySelectorAll('.site-nav a')].map((link) => {
+          const box = link.getBoundingClientRect()
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom }
+        }),
+      }
+    })
+
+    expect(layout.header, viewport.name).not.toBeNull()
+    expect(layout.inner, viewport.name).not.toBeNull()
+    expect(layout.header?.height ?? Infinity, viewport.name).toBeLessThanOrEqual(72)
+
+    const inner = layout.inner!
+    for (const [name, box] of [
+      ['brand', layout.brand],
+      ['navigation', layout.navigation],
+      ['nav', layout.nav],
+      ['controls', layout.controls],
+      ...layout.links.map((box, index) => [`nav-link-${index}`, box] as const),
+    ] as const) {
+      expect(box, `${viewport.name}:${name}`).not.toBeNull()
+      expect(box!.left, `${viewport.name}:${name}:left`).toBeGreaterThanOrEqual(inner.left - 1)
+      expect(box!.right, `${viewport.name}:${name}:right`).toBeLessThanOrEqual(inner.right + 1)
+      expect(box!.top, `${viewport.name}:${name}:top`).toBeGreaterThanOrEqual(inner.top - 1)
+      expect(box!.bottom, `${viewport.name}:${name}:bottom`).toBeLessThanOrEqual(inner.bottom + 1)
+    }
+  }
+})
+
+test('key desktop content avoids orphan headings and empty grid tracks', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+
+  await page.goto('/?lang=zh-CN')
+  const homeHeading = await page.getByRole('heading', { level: 1, name: routes[0][1] }).boundingBox()
+  expect(homeHeading?.height ?? Infinity).toBeLessThanOrEqual(120)
+
+  await page.goto('/self-hosting?lang=zh-CN')
+  const selfHostingHeading = await page.getByRole('heading', { level: 1, name: routes[11][1] }).boundingBox()
+  expect(selfHostingHeading?.height ?? Infinity).toBeLessThanOrEqual(64)
+
+  await page.goto('/how-local-processing-works?lang=zh-CN')
+  const exampleSection = page.locator('.local-log-example')
+  const exampleCard = exampleSection.locator('.card')
+  const sectionBox = await exampleSection.boundingBox()
+  const cardBox = await exampleCard.boundingBox()
+  const codeBox = await exampleCard.locator('.code-view').boundingBox()
+  expect(cardBox?.width ?? 0).toBeGreaterThanOrEqual((sectionBox?.width ?? Infinity) - 2)
+  expect(codeBox?.height ?? Infinity).toBeLessThanOrEqual(220)
+})
+
+test('mobile navigation is collapsed, accessible, and routes correctly', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?lang=zh-CN')
+
+  const menu = page.getByRole('button', { name: '菜单' })
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await menu.click()
+  await expect(menu).toHaveAttribute('aria-expanded', 'true')
+  await page.getByRole('link', { name: '工具' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: routes[1][1] })).toBeVisible()
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('.site-nav a').filter({ hasText: '工具' })).toHaveAttribute('aria-current', 'page')
+
+  await page.goto('/rules?lang=zh-CN')
+  await expect(page.locator('.site-nav a').filter({ hasText: '工具' })).not.toHaveAttribute('aria-current', 'page')
+
+  await page.goto('/docs/cli?lang=zh-CN')
+  await expect(page.locator('.site-nav a').filter({ hasText: '文档' })).not.toHaveAttribute('aria-current', 'page')
+})
+
+test('local file import, redaction, privacy attributes, and clear confirmation work', async ({ page }) => {
+  const externalRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin !== 'http://127.0.0.1:4173') externalRequests.push(request.url())
+  })
+
+  await page.goto('/log-sanitizer?lang=zh-CN')
+  const input = page.getByRole('textbox', { name: '原始日志' })
+  const output = page.getByRole('textbox', { name: '脱敏预览（已替换）' })
+  const secret = 'A'.repeat(40)
+
+  await page.getByLabel('导入本地文本文件').setInputFiles({
+    name: 'qa.log',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(`S3 Secret Key: ${secret}\ncontact: qa@example.com\nip: 192.168.1.42\n`),
+  })
+
+  await expect(page.getByRole('status')).toContainText('已在本地读取 qa.log')
+  await expect(input).toContainText('S3 Secret Key')
+  await expect(input).toHaveAttribute('spellcheck', 'false')
+  await expect(output).toHaveAttribute('spellcheck', 'false')
+  await page.getByRole('button', { name: /一键脱敏/ }).click()
+  await expect(output).not.toContainText(secret)
+  await expect(output).toContainText('[REDACTED_AWS_SECRET_ACCESS_KEY_1]')
+
+  await page.getByRole('button', { name: '清空' }).click()
+  await expect(input).not.toHaveValue('')
+  await page.getByRole('button', { name: '确认清空' }).click()
+  await expect(input).toHaveValue('')
+  expect(externalRequests).toEqual([])
+
+  const storage = await page.evaluate(async () => ({
+    local: Object.keys(localStorage),
+    session: Object.keys(sessionStorage),
+    indexedDb: indexedDB.databases ? await indexedDB.databases() : [],
+    cookie: document.cookie,
+  }))
+  expect(storage).toEqual({ local: [], session: [], indexedDb: [], cookie: '' })
+})
+
+test('rule tester reports real counts, states, source packs, and expanded results', async ({ page }) => {
+  await page.goto('/rules?lang=zh-CN')
+  await expect(page.locator('.rule-pack-card')).toHaveCount(13)
+  await expect(page.getByRole('button', { name: '全部 13' })).toHaveAttribute('aria-pressed', 'true')
+
+  await page.getByRole('button', { name: '停用 通用' }).click()
+  await expect(page.getByRole('button', { name: '已启用 12' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '已停用 1' })).toBeVisible()
+  await expect(page.getByText('● 已停用').first()).toBeVisible()
+  await page.getByRole('button', { name: '已停用 1' }).click()
+  await expect(page.locator('.rule-pack-card')).toHaveCount(1)
+
+  await page.reload()
+  const input = page.getByRole('textbox', { name: '待测试文本' })
+  await input.fill(Array.from({ length: 10 }, (_, index) => `contact${index}: user${index}@example.com`).join('\n'))
+  await page.getByRole('button', { name: /运行测试/ }).click()
+  const resultsTable = page.locator('.tester-grid .result-table').first()
+  await expect(resultsTable.getByRole('row')).toHaveCount(9)
+  const showAll = page.getByRole('button', { name: /查看全部/ })
+  await expect(showAll).toBeVisible()
+  await showAll.click()
+  expect(await resultsTable.getByRole('row').count()).toBeGreaterThan(9)
+  await expect(resultsTable).toContainText('通用')
+  await expect(resultsTable).not.toContainText('identity')
+})
+
+test('skip link, switch labels, locale scope, and 404 metadata are correct', async ({ page }) => {
+  await page.goto('/?lang=zh-CN')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('link', { name: '跳到主要内容' })).toBeFocused()
+  await expect(page.getByLabel('语言').locator('option')).toHaveCount(2)
+
+  await page.goto('/rules?lang=zh-CN')
+  const ruleSwitch = page.getByRole('checkbox', { name: '停用 通用 规则包' })
+  await expect(ruleSwitch).toBeVisible()
+  await ruleSwitch.focus()
+  const focusShadow = await ruleSwitch.evaluate((element) => getComputedStyle(element.nextElementSibling as Element).boxShadow)
+  expect(focusShadow).not.toBe('none')
+
+  await page.goto('/not-a-real-page?lang=zh-CN')
+  await expect(page.getByRole('heading', { level: 1, name: '页面未找到。' })).toBeVisible()
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,follow')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/not-a-real-page$/)
+})
+
+test('mobile touch targets, contrast, and console output meet the release baseline', async ({ page }) => {
+  const consoleProblems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') consoleProblems.push(message.text())
+  })
+  page.on('pageerror', (error) => consoleProblems.push(error.message))
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/log-sanitizer?lang=zh-CN')
+  for (const button of await page.locator('main .link-button:visible').all()) {
+    const box = await button.boundingBox()
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24)
+  }
+
+  await page.goto('/rules?lang=zh-CN')
+  const switchBox = await page.locator('.rule-pack-card .switch').first().boundingBox()
+  expect(switchBox?.width ?? 0).toBeGreaterThanOrEqual(24)
+  expect(switchBox?.height ?? 0).toBeGreaterThanOrEqual(24)
+
+  const footerContrast = await page.locator('.footer-brand small').first().evaluate((element) => {
+    const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+    const luminance = (rgb: number[]) => {
+      const channels = rgb.map((value) => {
+        const normalized = value / 255
+        return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4
+      })
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+    }
+    const foreground = luminance(parse(getComputedStyle(element).color))
+    const background = luminance(parse(getComputedStyle(document.body).backgroundColor))
+    return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
+  })
+  expect(footerContrast).toBeGreaterThanOrEqual(4.5)
+  expect(consoleProblems).toEqual([])
+})
+
+test('a fresh production load works offline before visiting lazy routes', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/?lang=zh-CN')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  await page.waitForFunction(async () => {
+    const cacheName = (await caches.keys()).find((name) => name.startsWith('maskrail-static-'))
+    if (!cacheName) return false
+    const requests = await (await caches.open(cacheName)).keys()
+    const paths = requests.map((request) => new URL(request.url).pathname)
+    return paths.some((path) => path.includes('index-') && path.endsWith('.js')) && paths.some((path) => path.includes('RuleTesterPage-'))
+  })
+
+  await context.setOffline(true)
+  try {
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('heading', { level: 1, name: routes[0][1] })).toBeVisible()
+    await page.getByRole('button', { name: '菜单' }).click()
+    await page.getByRole('link', { name: '工具' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: routes[1][1] })).toBeVisible()
+  } finally {
+    await context.setOffline(false)
+  }
+})

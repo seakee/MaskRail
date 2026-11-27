@@ -16,4 +16,4 @@ MaskRail 不会把日志、文本文件内容或生成的脱敏输出发送到�
 
 ## 离线缓存
 
-生产构建会注册 service worker，用来缓存静态应用外壳和同源静态资源。MaskRail 不会把用户内容存入 Cache Storage。
+生产构建会生成带版本的 service worker 预缓存清单，缓存主 bundle、全部页面 chunk 和同源静态资源。首次在线加载完成后，应用可以离线刷新并打开已发布路由。MaskRail 不会把用户内容存入 Cache Storage。

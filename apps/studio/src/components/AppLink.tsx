@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ReactNode } from 'react'
 import { withBasePath } from '../config'
 import { getLocaleFromSearch } from '../i18n'
 
@@ -20,19 +20,31 @@ export function Link({
   href,
   className,
   children,
+  ...anchorProps
 }: {
   href: string
   className?: string
   children: ReactNode
-}) {
+} & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'className' | 'children' | 'onClick'>) {
   const resolvedHref = withCurrentLocaleParam(href)
 
   return (
     <a
       className={className}
       href={resolvedHref}
+      {...anchorProps}
       onClick={(event) => {
-        if (href.startsWith('http')) {
+        if (
+          href.startsWith('http') ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          anchorProps.target === '_blank' ||
+          anchorProps.download !== undefined
+        ) {
           return
         }
         event.preventDefault()

@@ -58,6 +58,22 @@ describe('rule pack redaction integration', () => {
     expect(result.output).not.toContain(awsSecretAccessKeyValue)
   })
 
+  it('detects common AWS and S3 secret access key labels', () => {
+    const aliases = [
+      `AWS_SECRET_ACCESS_KEY=${awsSecretAccessKeyValue}`,
+      `AWS Secret Access Key: ${awsSecretAccessKeyValue}`,
+      `S3 Secret Key: ${awsSecretAccessKeyValue}`,
+    ]
+
+    for (const input of aliases) {
+      const findings = scan(input)
+      const result = redactText(input, findings)
+
+      expect(findings.some((finding) => finding.ruleId === 'aws-secret-access-key')).toBe(true)
+      expect(result.output).not.toContain(awsSecretAccessKeyValue)
+    }
+  })
+
   it('uses stable placeholders for repeated values', () => {
     const input = `token ${openAiApiKeyExample} again ${openAiApiKeyExample}`
     const findings = scan(input).filter((finding) => finding.ruleId === 'openai-api-key')

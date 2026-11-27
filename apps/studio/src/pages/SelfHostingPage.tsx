@@ -20,6 +20,8 @@ pnpm dev
 pnpm build`}</code>
         </pre>
         <p>{t('selfHosting.deploy')}</p>
+        <p>{t('selfHosting.basePath')}</p>
+        <p>{t('selfHosting.cache')}</p>
       </section>
     </>
   )

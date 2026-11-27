@@ -153,7 +153,7 @@ pnpm cli -- rule-packs`,
     id: 'github-pages',
     path: '/docs/github-pages',
     eyebrow: 'GitHub Pages',
-    title: 'Publish the official documentation site',
+    title: 'Publish the open-source demo site',
     description: 'Deploy the Vite static build to GitHub Pages with GitHub Actions.',
     sections: [
       {
@@ -314,7 +314,7 @@ pnpm cli -- rule-packs`,
     id: 'github-pages',
     path: '/docs/github-pages',
     eyebrow: 'GitHub Pages',
-    title: '发布官方文档站',
+    title: '发布开源演示站',
     description: '使用 GitHub Actions 将 Vite 静态构建部署到 GitHub Pages。',
     sections: [
       {

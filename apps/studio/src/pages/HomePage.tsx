@@ -73,7 +73,7 @@ export function HomePage() {
               <pre>{`api_key = "[sample_secret]"
 	host = "192.168.1.10"
 	email = "alice@example.com"`}</pre>
-              <div className="diff-arrow">to</div>
+              <div className="diff-arrow">{t('home.diffArrow')}</div>
               <pre>{`api_key = "[REDACTED_API_KEY]"
 host = "[REDACTED_IP]"
 email = "[REDACTED_EMAIL]"`}</pre>

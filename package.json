@@ -6,9 +6,11 @@
   "packageManager": "pnpm@11.5.2",
   "scripts": {
     "dev": "pnpm --filter @maskrail/studio dev",
-    "build": "tsc -b && pnpm --filter @maskrail/studio build",
+    "build": "tsc -b && pnpm --filter @maskrail/studio build && node scripts/generate-service-worker.mjs",
     "preview": "pnpm --filter @maskrail/studio preview",
     "test": "vitest run --config apps/studio/vite.config.ts",
+    "test:e2e": "pnpm build && playwright test",
+    "test:e2e:base": "env VITE_BASE_PATH=/MaskRail/ pnpm build && playwright test -c playwright.base.config.ts",
     "typecheck": "tsc -b",
     "lint": "tsc -b --pretty false",
     "check": "pnpm lint && pnpm test && pnpm build",
@@ -16,6 +18,7 @@
     "mcp": "tsc -b packages/core packages/rules && node packages/mcp/src/index.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "jsdom": "^29.1.1",
     "typescript": "^6.0.3",
     "vitest": "^4.1.8"

@@ -1,4 +1,4 @@
-const rawGithubUrl = import.meta.env.VITE_MASKRAIL_GITHUB_URL?.trim() ?? ''
+const rawGithubUrl = import.meta.env.VITE_MASKRAIL_GITHUB_URL?.trim() || 'https://github.com/seakee/MaskRail'
 
 export const githubUrl = rawGithubUrl.replace(/\/$/, '')
 

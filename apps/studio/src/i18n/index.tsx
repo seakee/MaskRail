@@ -22,18 +22,6 @@ function normalizeLanguage(language: string): Locale | null {
   if (normalized === 'en' || normalized.startsWith('en-')) {
     return 'en'
   }
-  if (normalized === 'es' || normalized.startsWith('es-')) {
-    return 'es'
-  }
-  if (normalized === 'ja' || normalized.startsWith('ja-')) {
-    return 'ja'
-  }
-  if (normalized === 'de' || normalized.startsWith('de-')) {
-    return 'de'
-  }
-  if (normalized === 'pt' || normalized.startsWith('pt-')) {
-    return 'pt-BR'
-  }
   return null
 }
 

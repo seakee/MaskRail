@@ -1,4 +1,5 @@
 import { PageHeader } from '../components/PageHeader'
+import { githubUrl } from '../config'
 import { useI18n } from '../i18n'
 
 export function SecurityPage() {
@@ -16,7 +17,13 @@ export function SecurityPage() {
         <ul>
           <li>{t('security.rulesMiss')}</li>
           <li>{t('security.report')}</li>
+          <li>{t('security.privateReport')}</li>
         </ul>
+        {githubUrl ? (
+          <a className="button" href={`${githubUrl}/security/advisories/new`}>
+            {t('security.privateReportLink')}
+          </a>
+        ) : null}
       </section>
     </>
   )

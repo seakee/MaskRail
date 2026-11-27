@@ -61,7 +61,7 @@ export function LocalProcessingPage() {
         </div>
       </section>
 
-      <section className="docs-grid" style={{ marginTop: '1rem' }}>
+      <section className="docs-grid local-log-example" style={{ marginTop: '1rem' }}>
         <article className="card">
           <span className="icon-box">LOG</span>
           <h2>{t('local.logs.title')}</h2>
@@ -112,7 +112,7 @@ pnpm build
             ))}
           </div>
         </article>
-        <article className="card" style={{ gridColumn: 'span 2' }}>
+        <article className="card docs-grid-span-2">
           <h2>{t('local.learn.title')}</h2>
           <div className="grid cards">
             <Link href="/privacy" className="card">

@@ -20,6 +20,7 @@ const RulesDocsPage = lazy(() => import('./pages/DocsPage').then((module) => ({ 
 const GitHubPagesDocsPage = lazy(() =>
   import('./pages/DocsPage').then((module) => ({ default: module.GitHubPagesDocsPage })),
 )
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })))
 
 export type RouteDefinition = {
   path: string
@@ -122,3 +123,11 @@ export const routes: RouteDefinition[] = [
     component: LocalProcessingPage,
   },
 ]
+
+export const notFoundRoute: RouteDefinition = {
+  path: '*',
+  labelKey: 'nav.home',
+  titleKey: 'seo.notFound.title',
+  descriptionKey: 'seo.notFound.description',
+  component: NotFoundPage,
+}

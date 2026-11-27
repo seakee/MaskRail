@@ -16,4 +16,4 @@ Static assets and the service worker may load from the same deployment origin.
 
 ## Offline Cache
 
-Production builds register a service worker that caches the static app shell and same-origin static assets. MaskRail does not store user content in Cache Storage.
+Production builds generate a versioned service worker precache manifest containing the main bundle, every published page chunk, and same-origin static assets. After the first online load completes, the app can refresh and open published routes offline. MaskRail does not store user content in Cache Storage.

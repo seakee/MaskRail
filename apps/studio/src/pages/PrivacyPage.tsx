@@ -20,6 +20,9 @@ export function PrivacyPage() {
           <li>{t('privacy.noUpload')}</li>
           <li>{t('privacy.noLogin')}</li>
           <li>{t('privacy.noLocalStorage')}</li>
+          <li>{t('privacy.browserTools')}</li>
+          <li>{t('privacy.cache')}</li>
+          <li>{t('privacy.verify')}</li>
         </ul>
       </section>
     </>

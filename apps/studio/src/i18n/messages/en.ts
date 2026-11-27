@@ -7,6 +7,9 @@ export const enMessages = {
     'app.language.ja': '日本語',
     'app.language.de': 'Deutsch',
     'app.language.ptBR': 'Português do Brasil',
+    'app.menu': 'Menu',
+    'app.skipToContent': 'Skip to main content',
+    'app.brandTagline': 'Browser-local redaction',
 
     'nav.primary': 'Primary navigation',
     'nav.home': 'Home',
@@ -17,6 +20,8 @@ export const enMessages = {
     'nav.selfHosting': 'Self-hosting',
     'nav.localProcessing': 'Local Processing',
     'nav.docs': 'Docs',
+    'nav.tools': 'Tools',
+    'nav.start': 'Start redacting',
 
     'seo.home.title': 'MaskRail - Browser-only text redaction tools',
     'seo.home.description': 'Open-source text redaction tools that run locally in your browser. No upload. No account. Self-hostable.',
@@ -44,6 +49,8 @@ export const enMessages = {
     'seo.docs.rules.description': 'Understand MaskRail rule packs, coverage, and authoring guidelines.',
     'seo.docs.githubPages.title': 'GitHub Pages — MaskRail Docs',
     'seo.docs.githubPages.description': 'Deploy the official MaskRail documentation site to GitHub Pages.',
+    'seo.notFound.title': 'Page not found — MaskRail',
+    'seo.notFound.description': 'The requested MaskRail page could not be found.',
 
     'common.copied': 'Copied',
     'common.copyMarkdown': 'Copy Markdown',
@@ -57,6 +64,8 @@ export const enMessages = {
     'common.low': 'Low',
     'common.localProcessingLabel': 'Local processing:',
     'common.localProcessingDefault': 'All processing happens locally in your browser. Nothing is uploaded.',
+    'common.github': 'GitHub',
+    'common.star': 'Star',
 
     'home.eyebrow': 'Open-source local redaction workspace',
     'home.title': 'Safe logs and developer text before sharing.',
@@ -90,6 +99,9 @@ export const enMessages = {
     'privacy.noUpload': 'File contents are not uploaded by the MVP.',
     'privacy.noLogin': 'No login is required.',
     'privacy.noLocalStorage': 'Original text inputs are not written to localStorage.',
+    'privacy.browserTools': 'Disable enhanced spell checking and review browser extensions before entering sensitive text.',
+    'privacy.cache': 'Only versioned application assets are stored in Cache Storage. User inputs and outputs are not cached.',
+    'privacy.verify': 'Use browser DevTools Network and Storage panels to verify the local-processing boundary.',
 
     'security.eyebrow': 'Security',
     'security.title': 'Local-first security model with explicit limits.',
@@ -97,12 +109,16 @@ export const enMessages = {
     'security.caveats': 'Important caveats',
     'security.rulesMiss': 'Automatic rules can miss secrets or create false positives.',
     'security.report': 'Report security issues privately using the instructions in SECURITY.md.',
+    'security.privateReport': 'Report a vulnerability privately through GitHub Security Advisories.',
+    'security.privateReportLink': 'Open private security report',
 
     'selfHosting.eyebrow': 'Self-hosting',
     'selfHosting.title': 'Deploy MaskRail as a static browser app.',
     'selfHosting.description': 'Build once and host the static output on your preferred static hosting provider.',
     'selfHosting.commands': 'Commands',
     'selfHosting.deploy': 'Deploy the generated apps/studio/dist/ directory to Cloudflare Pages, Vercel, Netlify, internal static hosting, or another static host you control.',
+    'selfHosting.basePath': 'Set VITE_BASE_PATH when hosting under a project subpath, and configure an SPA fallback for deep links.',
+    'selfHosting.cache': 'Use versioned static assets and update the service worker with every build.',
 
     'local.title': 'How browser-only processing works.',
     'local.description': 'MaskRail uses browser APIs and local file tools for text scanning and redaction.',
@@ -112,6 +128,7 @@ export const enMessages = {
     'home.localMode': 'Local mode',
     'home.mock.detectedTitle': 'Detected and redacted 32 sensitive items',
     'home.mock.detectedBody': 'Processing complete. Values were replaced with safe placeholders.',
+    'home.diffArrow': 'to',
     'home.mock.viewReport': 'View report',
     'home.metric.apiKey': 'API Key 8',
     'home.metric.ip': 'IP addresses 6',
@@ -169,6 +186,14 @@ export const enMessages = {
     'log.scanDuration': 'Scan time',
     'log.detectedCategories': 'Detected categories',
     'log.warningReview': 'Automatic detection can miss secrets or create false positives. Review before exporting.',
+    'log.fileInputLabel': 'Import a local text file',
+    'log.fileLoaded': 'Loaded {name} locally. Nothing was uploaded.',
+    'log.fileTooLarge': 'The file is larger than the 5 MiB local processing limit.',
+    'log.fileUnsupported': 'Choose a UTF-8 text, log, JSON, YAML, ENV, TOML, or Markdown file.',
+    'log.fileInvalidUtf8': 'The selected file is not valid UTF-8 text.',
+    'log.fileReadFailed': 'The browser could not read this local file.',
+    'log.confirmClear': 'Confirm clear',
+    'log.cancelClear': 'Cancel',
 
 
 
@@ -211,6 +236,18 @@ export const enMessages = {
     'rules.communityBody': 'Rules are contributed and maintained by the community. PRs and suggestions are welcome.',
     'rules.examplesTitle': 'Rich example tests',
     'rules.examplesBody': 'See more real credential and test examples in the rule documentation.',
+    'rules.filterLabel': 'Filter rule packs',
+    'rules.filterAll': 'All',
+    'rules.filterEnabled': 'Enabled',
+    'rules.filterDisabled': 'Disabled',
+    'rules.noPacks': 'No rule packs match this filter.',
+    'rules.inputLabel': 'Text to test',
+    'rules.outputLabel': 'Redacted preview',
+    'rules.enablePack': 'Enable {name} rule pack',
+    'rules.disablePack': 'Disable {name} rule pack',
+    'rules.removePack': 'Disable {name}',
+    'rules.disabledStatus': 'Disabled',
+    'rules.showLess': 'Show fewer results',
 
     'local.breadcrumb': 'Docs › How local processing works',
     'local.heroCard.title': '100% local processing',
@@ -251,6 +288,10 @@ export const enMessages = {
     'local.learn.securityBody': 'Learn about our security design principles and browser-local processing model.',
     'local.learn.selfHostTitle': 'Self-hosting',
     'local.learn.selfHostBody': 'Learn how to deploy MaskRail yourself and keep full control.',
+    'notFound.eyebrow': '404',
+    'notFound.title': 'Page not found.',
+    'notFound.description': 'The requested page does not exist or has moved.',
+    'notFound.backHome': 'Back to home',
 } as const
 
 export type MessageKey = keyof typeof enMessages

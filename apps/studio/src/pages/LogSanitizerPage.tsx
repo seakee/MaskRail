@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { FindingList } from '../components/FindingList'
 import { LocalOnlyNotice } from '../components/LocalOnlyNotice'
 import { PageHeader } from '../components/PageHeader'
@@ -7,6 +7,7 @@ import { useI18n } from '../i18n'
 import { rulePacks } from '@maskrail/rules'
 import { copyToClipboard } from '../utils/clipboard'
 import { downloadText } from '../utils/download'
+import { LocalTextFileError, readLocalTextFile } from '../utils/localTextFile'
 
 const sampleSlackWebhook = ['https://hooks.slack.com', 'services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/')
 const sampleAwsAccessKey = `AKIA${'A'.repeat(16)}`
@@ -55,15 +56,30 @@ export function LogSanitizerPage() {
   const [copied, setCopied] = useState(false)
   const [showEnabledOnly, setShowEnabledOnly] = useState(false)
   const [scanMs, setScanMs] = useState(0)
+  const [clearPending, setClearPending] = useState(false)
+  const [fileStatus, setFileStatus] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const stats = useMemo(() => countByRisk(sanitizer.findings), [sanitizer.findings])
   const enabledFindings = sanitizer.findings.filter((finding) => finding.enabled)
   const visibleFindings = showEnabledOnly ? enabledFindings : sanitizer.findings
   const categories = new Set(sanitizer.findings.map((finding) => finding.category)).size
 
-  function scan() {
+  useEffect(() => {
+    if (!clearPending) {
+      return
+    }
+    const timeout = window.setTimeout(() => setClearPending(false), 4000)
+    return () => window.clearTimeout(timeout)
+  }, [clearPending])
+
+  function scanValue(value = sanitizer.input) {
     const start = performance.now()
-    sanitizer.scan()
+    sanitizer.scan(value)
     setScanMs(Math.max(1, Math.round(performance.now() - start)))
+  }
+
+  function scan() {
+    scanValue()
   }
 
   function redact() {
@@ -79,11 +95,52 @@ export function LogSanitizerPage() {
 
   function loadSample() {
     sanitizer.setInput(sampleLog)
-    window.setTimeout(() => {
-      const start = performance.now()
-      sanitizer.scan(sampleLog)
-      setScanMs(Math.max(1, Math.round(performance.now() - start)))
-    }, 0)
+    scanValue(sampleLog)
+    setFileStatus(null)
+    setClearPending(false)
+  }
+
+  async function importLocalFile(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) {
+      return
+    }
+
+    try {
+      const result = await readLocalTextFile(file)
+      sanitizer.setInput(result.text)
+      scanValue(result.text)
+      setFileStatus({ kind: 'success', message: t('log.fileLoaded', { name: result.name }) })
+      setClearPending(false)
+    } catch (error) {
+      const code = error instanceof LocalTextFileError ? error.code : 'read-failed'
+      const message =
+        code === 'too-large'
+          ? t('log.fileTooLarge')
+          : code === 'unsupported'
+            ? t('log.fileUnsupported')
+            : code === 'invalid-utf8'
+              ? t('log.fileInvalidUtf8')
+              : t('log.fileReadFailed')
+      setFileStatus({ kind: 'error', message })
+    }
+  }
+
+  function requestClear() {
+    if (!sanitizer.input && !sanitizer.output) {
+      sanitizer.clear()
+      return
+    }
+    if (!clearPending) {
+      setClearPending(true)
+      return
+    }
+    sanitizer.clear()
+    setClearPending(false)
+    setFileStatus(null)
+    setScanMs(0)
   }
 
   return (
@@ -160,26 +217,53 @@ export function LogSanitizerPage() {
           >
             {t('log.downloadMd')}
           </button>
-          <button className="button danger" onClick={sanitizer.clear}>
-            {t('common.clear')}
+          {clearPending ? (
+            <button className="button" onClick={() => setClearPending(false)}>
+              {t('log.cancelClear')}
+            </button>
+          ) : null}
+          <button className="button danger" onClick={requestClear}>
+            {clearPending ? t('log.confirmClear') : t('common.clear')}
           </button>
         </div>
       </section>
+
+      {fileStatus ? (
+        <p className={`notice file-status ${fileStatus.kind}`} role={fileStatus.kind === 'error' ? 'alert' : 'status'}>
+          {fileStatus.message}
+        </p>
+      ) : null}
 
       <section className="workspace three-column">
         <div className="code-panel">
           <div className="code-panel-header danger">
             <span>{t('log.originalLogs')}</span>
-            <button className="link-button" onClick={loadSample}>
+            <button className="link-button" onClick={() => fileInputRef.current?.click()}>
               ⇧ {t('log.importFromFile')}
             </button>
+            <input
+              ref={fileInputRef}
+              className="visually-hidden"
+              type="file"
+              accept=".env,.json,.log,.md,.toml,.txt,.yaml,.yml,application/json,text/plain"
+              aria-label={t('log.fileInputLabel')}
+              onChange={importLocalFile}
+            />
           </div>
           <textarea
             className="text-input"
             value={sanitizer.input}
-            onChange={(event) => sanitizer.setInput(event.currentTarget.value)}
+            onChange={(event) => {
+              sanitizer.setInput(event.currentTarget.value)
+              setFileStatus(null)
+              setClearPending(false)
+            }}
             placeholder={t('log.placeholder')}
+            aria-label={t('log.originalLogs')}
             spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
+            data-gramm="false"
           />
           <div className="code-panel-header">
             <span>{t('log.lineCount', { count: sanitizer.input.split('\n').filter(Boolean).length })}</span>
@@ -194,7 +278,17 @@ export function LogSanitizerPage() {
               {t('log.copyPreview')}
             </button>
           </div>
-          <textarea className="text-input output" value={sanitizer.output} readOnly placeholder={t('log.outputPlaceholder')} />
+          <textarea
+            className="text-input output"
+            value={sanitizer.output}
+            readOnly
+            placeholder={t('log.outputPlaceholder')}
+            aria-label={t('log.redactedPreview')}
+            spellCheck={false}
+            autoCorrect="off"
+            autoCapitalize="off"
+            data-gramm="false"
+          />
           <div className="code-panel-header">
             <span>{t('log.lineCount', { count: sanitizer.output.split('\n').filter(Boolean).length })}</span>
             <span>{formatBytes(sanitizer.output)}</span>

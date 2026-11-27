@@ -29,11 +29,12 @@ export const cloudPack: RulePack = {
       description: 'AWS secret access key assignment.',
       risk: 'high',
       category: 'credential',
-      pattern: /\bAWS_SECRET_ACCESS_KEY\b\s*[:=]\s*["']?[A-Za-z0-9+/=]{32,}["']?/gi,
+      pattern:
+        /\b(?:AWS[_\s-]+SECRET[_\s-]+(?:ACCESS[_\s-]+)?KEY|S3[_\s-]+SECRET[_\s-]+KEY)\b\s*[:=]\s*["']?[A-Za-z0-9+/=]{32,}["']?/gi,
       placeholder: 'AWS_SECRET_ACCESS_KEY',
       priority: 70,
       preserve: 'structure',
-      examples: [awsSecretAccessKeyExample],
+      examples: [awsSecretAccessKeyExample, `S3 Secret Key: ${'A'.repeat(40)}`],
     },
     {
       id: 'aws-session-token',

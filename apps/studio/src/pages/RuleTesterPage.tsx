@@ -6,28 +6,13 @@ import { useI18n, type MessageKey } from '../i18n'
 import { getRulesFromPacks, rulePacks } from '@maskrail/rules'
 import { copyToClipboard } from '../utils/clipboard'
 
-const categoryLabels = [
-  ['rules.category.all', '12'],
-  ['rules.category.default', '5'],
-  ['rules.category.credentials', '4'],
-  ['rules.category.webhook', '2'],
-  ['rules.category.cloud', '3'],
-  ['rules.category.aiApi', '2'],
-  ['rules.category.china', '3'],
-  ['rules.category.payments', '2'],
-  ['rules.category.devops', '3'],
-  ['rules.category.database', '2'],
-] as const satisfies readonly (readonly [MessageKey, string])[]
-
-const zhCategoryLabels: Partial<Record<MessageKey, string>> = {
-  'rules.category.webhook': 'Webhook',
-  'rules.category.cloud': '云服务',
-  'rules.category.aiApi': 'AI API',
-  'rules.category.china': '中国',
-  'rules.category.payments': '支付',
-  'rules.category.devops': 'DevOps',
-  'rules.category.database': '数据库',
+const riskLabelKeys: Record<RiskLevel, MessageKey> = {
+  high: 'common.high',
+  medium: 'common.medium',
+  low: 'common.low',
 }
+
+type PackFilter = 'all' | 'enabled' | 'disabled'
 
 const packIcons = ['▱', '◉', 'GH', '☁', '▰', '💳', '▣', '⎈', 'N', 'ENV', '⌁', '⌬', '🇨🇳']
 const sampleAwsAccessKey = `AKIA${'A'.repeat(16)}`
@@ -94,10 +79,6 @@ function getRulePackLabel(pack: { id: string; name: string; description: string 
   return locale === 'zh-CN' ? (zhRulePackLabels[pack.id] ?? pack) : pack
 }
 
-function getCategoryLabel(key: MessageKey, locale: string, translate: (key: MessageKey) => string) {
-  return locale === 'zh-CN' ? (zhCategoryLabels[key] ?? translate(key)) : translate(key)
-}
-
 function countRulesByRisk(findings: Finding[]) {
   return findings.reduce(
     (acc, finding) => {
@@ -123,16 +104,30 @@ export function RuleTesterPage() {
   const [output, setOutput] = useState('')
   const [selectedPackId, setSelectedPackId] = useState(rulePacks[0]?.id ?? 'general')
   const [copied, setCopied] = useState(false)
+  const [packFilter, setPackFilter] = useState<PackFilter>('all')
+  const [showAllFindings, setShowAllFindings] = useState(false)
 
   const selectedPack = rulePacks.find((pack) => pack.id === selectedPackId) ?? rulePacks[0]
   const selectedPackLabel = selectedPack ? getRulePackLabel(selectedPack, locale) : { name: '', description: '' }
   const stats = countRulesByRisk(findings)
+  const packById = useMemo(() => new Map(rulePacks.map((pack) => [pack.id, pack])), [])
+  const packIdByRuleId = useMemo(
+    () => new Map(rulePacks.flatMap((pack) => pack.rules.map((rule) => [rule.id, pack.id] as const))),
+    [],
+  )
+  const visiblePacks = rulePacks.filter((pack) => {
+    const enabled = enabledPackIds.includes(pack.id)
+    return packFilter === 'all' || (packFilter === 'enabled' ? enabled : !enabled)
+  })
+  const visibleFindings = showAllFindings ? findings : findings.slice(0, 8)
+  const selectedPackEnabled = selectedPack ? enabledPackIds.includes(selectedPack.id) : false
 
   function runTest() {
     const rules = getRulesFromPacks(enabledPackIds)
     const nextFindings = scanText(input, rules)
     setFindings(nextFindings)
     setOutput(redactText(input, nextFindings).output)
+    setShowAllFindings(false)
   }
 
   function togglePack(id: string, enabled: boolean) {
@@ -141,6 +136,7 @@ export function RuleTesterPage() {
       const nextFindings = scanText(input, getRulesFromPacks(next))
       setFindings(nextFindings)
       setOutput(redactText(input, nextFindings).output)
+      setShowAllFindings(false)
       return next
     })
   }
@@ -161,23 +157,30 @@ export function RuleTesterPage() {
 
       <section className="rules-shell">
         <aside className="panel rules-sidebar">
-          {categoryLabels.map(([nameKey, count], index) => (
-            <button key={nameKey} className={`rules-nav-item ${index === 0 ? 'active' : ''}`}>
-              <span>{getCategoryLabel(nameKey, locale, t)}</span>
+          <h2>{t('rules.filterLabel')}</h2>
+          {([
+            ['all', 'rules.filterAll', rulePacks.length],
+            ['enabled', 'rules.filterEnabled', enabledPackIds.length],
+            ['disabled', 'rules.filterDisabled', rulePacks.length - enabledPackIds.length],
+          ] as const).map(([filter, labelKey, count]) => (
+            <button
+              key={filter}
+              className={`rules-nav-item ${packFilter === filter ? 'active' : ''}`}
+              aria-pressed={packFilter === filter}
+              onClick={() => setPackFilter(filter)}
+            >
+              <span>{t(labelKey)}</span>
               <strong>{count}</strong>
             </button>
           ))}
-          <div className="panel" style={{ marginTop: '1rem', boxShadow: 'none' }}>
-            <h3>{t('rules.customPackTitle')}</h3>
-            <p className="muted">{t('rules.customPackBody')}</p>
-            <button className="button">＋ {t('rules.newPack')}</button>
-          </div>
         </aside>
 
         <div>
           <div className="rule-pack-grid">
-            {rulePacks.map((pack, index) => {
+            {visiblePacks.map((pack) => {
+              const index = rulePacks.findIndex((item) => item.id === pack.id)
               const packLabel = getRulePackLabel(pack, locale)
+              const enabled = enabledPackIds.includes(pack.id)
               return (
                 <article key={pack.id} className="card rule-pack-card">
                   <span className={`icon-box ${index % 3 === 1 ? 'orange' : index % 3 === 2 ? 'green' : ''}`}>{packIcons[index] ?? '▦'}</span>
@@ -191,7 +194,8 @@ export function RuleTesterPage() {
                   <label className="switch">
                     <input
                       type="checkbox"
-                      checked={enabledPackIds.includes(pack.id)}
+                      checked={enabled}
+                      aria-label={t(enabled ? 'rules.disablePack' : 'rules.enablePack', { name: packLabel.name })}
                       onChange={(event) => togglePack(pack.id, event.currentTarget.checked)}
                     />
                     <span />
@@ -199,17 +203,40 @@ export function RuleTesterPage() {
                 </article>
               )
             })}
+            {visiblePacks.length === 0 ? <p className="muted">{t('rules.noPacks')}</p> : null}
           </div>
 
           <section className="tester-grid">
             <div className="panel">
               <h2>{t('rules.stepInput')}</h2>
-              <textarea className="text-input" value={input} onChange={(event) => setInput(event.currentTarget.value)} />
+              <textarea
+                className="text-input"
+                value={input}
+                onChange={(event) => {
+                  setInput(event.currentTarget.value)
+                  setFindings([])
+                  setOutput('')
+                  setShowAllFindings(false)
+                }}
+                aria-label={t('rules.inputLabel')}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="off"
+                data-gramm="false"
+              />
               <div className="pill-row">
                 {enabledPackIds.slice(0, 5).map((id) => (
-                  <span key={id} className="badge">
-                    {getRulePackLabel(rulePacks.find((pack) => pack.id === id) ?? { id, name: id, description: '' }, locale).name} ×
-                  </span>
+                  <button
+                    key={id}
+                    className="badge removable-badge"
+                    onClick={() => togglePack(id, false)}
+                    aria-label={t('rules.removePack', {
+                      name: getRulePackLabel(packById.get(id) ?? { id, name: id, description: '' }, locale).name,
+                    })}
+                  >
+                    {getRulePackLabel(packById.get(id) ?? { id, name: id, description: '' }, locale).name}{' '}
+                    <span aria-hidden="true">×</span>
+                  </button>
                 ))}
               </div>
               <button className="button primary" onClick={runTest}>
@@ -226,32 +253,54 @@ export function RuleTesterPage() {
                 <span className="risk-pill low">{t('rules.lowRisk', { count: stats.low })}</span>
                 <span className="badge">{t('rules.totalCount', { count: findings.length })}</span>
               </div>
-              <table className="result-table" style={{ marginTop: '0.8rem' }}>
-                <thead>
-                  <tr>
-                    <th>{t('rules.findingContent')}</th>
-                    <th>{t('rules.riskLevel')}</th>
-                    <th>{t('rules.sourcePack')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {findings.slice(0, 8).map((finding) => (
-                    <tr key={finding.id}>
-                      <td>{finding.maskedPreview}</td>
-                      <td><span className={`risk-pill ${riskClass(finding.risk)}`}>{finding.risk}</span></td>
-                      <td>{finding.category}</td>
+              <div className="table-scroll" tabIndex={0} aria-label={t('rules.stepResults')}>
+                <table className="result-table" style={{ marginTop: '0.8rem' }}>
+                  <thead>
+                    <tr>
+                      <th>{t('rules.findingContent')}</th>
+                      <th>{t('rules.riskLevel')}</th>
+                      <th>{t('rules.sourcePack')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <button className="link-button" style={{ marginTop: '0.8rem' }}>
-                {t('rules.showAll', { count: findings.length })} →
-              </button>
+                  </thead>
+                  <tbody>
+                    {visibleFindings.map((finding) => {
+                      const sourcePack = packById.get(packIdByRuleId.get(finding.ruleId) ?? '')
+                      return (
+                        <tr key={finding.id}>
+                          <td>{finding.maskedPreview}</td>
+                          <td>
+                            <span className={`risk-pill ${riskClass(finding.risk)}`}>{t(riskLabelKeys[finding.risk])}</span>
+                          </td>
+                          <td>{sourcePack ? getRulePackLabel(sourcePack, locale).name : finding.category}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {findings.length > 8 ? (
+                <button
+                  className="link-button"
+                  style={{ marginTop: '0.8rem' }}
+                  onClick={() => setShowAllFindings((current) => !current)}
+                >
+                  {showAllFindings ? t('rules.showLess') : `${t('rules.showAll', { count: findings.length })} →`}
+                </button>
+              ) : null}
             </div>
 
             <div className="panel">
               <h2>{t('rules.stepPreview')}</h2>
-              <textarea className="text-input output" value={output} readOnly />
+              <textarea
+                className="text-input output"
+                value={output}
+                readOnly
+                aria-label={t('rules.outputLabel')}
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="off"
+                data-gramm="false"
+              />
               <button className="button" onClick={copyPreview} disabled={!output} style={{ marginTop: '0.8rem' }}>
                 ⧉ {copied ? t('common.copied') : t('rules.copyPreview')}
               </button>
@@ -260,28 +309,32 @@ export function RuleTesterPage() {
 
           <section className="panel" style={{ marginTop: '1rem' }}>
             <h2>{t('rules.detailsTitle', { name: selectedPackLabel.name })}</h2>
-            <table className="result-table">
-              <thead>
-                <tr>
-                  <th>{t('rules.ruleName')}</th>
-                  <th>{t('rules.riskLevel')}</th>
-                  <th>{t('rules.example')}</th>
-                  <th>{t('rules.placeholder')}</th>
-                  <th>{t('rules.status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {selectedPack?.rules.slice(0, 6).map((rule) => (
-                  <tr key={rule.id}>
-                    <td>{rule.id}</td>
-                    <td><span className={`risk-pill ${riskClass(rule.risk)}`}>{rule.risk}</span></td>
-                    <td>{rule.examples?.[0] ?? '-'}</td>
-                    <td>[{rule.placeholder}]</td>
-                    <td className="success">● {t('rules.enabledStatus')}</td>
+            <div className="table-scroll" tabIndex={0} aria-label={t('rules.detailsTitle', { name: selectedPackLabel.name })}>
+              <table className="result-table">
+                <thead>
+                  <tr>
+                    <th>{t('rules.ruleName')}</th>
+                    <th>{t('rules.riskLevel')}</th>
+                    <th>{t('rules.example')}</th>
+                    <th>{t('rules.placeholder')}</th>
+                    <th>{t('rules.status')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {selectedPack?.rules.slice(0, 6).map((rule) => (
+                    <tr key={rule.id}>
+                      <td>{rule.id}</td>
+                      <td><span className={`risk-pill ${riskClass(rule.risk)}`}>{t(riskLabelKeys[rule.risk])}</span></td>
+                      <td>{rule.examples?.[0] ?? '-'}</td>
+                      <td>[{rule.placeholder}]</td>
+                      <td className={selectedPackEnabled ? 'success' : 'muted'}>
+                        ● {t(selectedPackEnabled ? 'rules.enabledStatus' : 'rules.disabledStatus')}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
 
           <section className="feature-strip" style={{ marginTop: '1rem' }}>

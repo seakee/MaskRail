@@ -8,6 +8,7 @@ MaskRail is designed so sensitive content can be cleaned before it leaves your m
 
 - Text inputs are processed in the browser or by local CLI/MCP file tools.
 - Original text inputs are not written to `localStorage`.
+- Studio disables spell checking, autocorrect, and automatic capitalization for sensitive text fields.
 - CLI and MCP responses return paths, counts, risks, and rule summaries. They do not return raw matched values.
 
 The app and local tools do not upload file contents.
@@ -21,6 +22,8 @@ MaskRail does not include analytics today. If analytics are added later, they mu
 ## Browser Cache
 
 The service worker only caches static application assets from the same origin. It does not cache user logs or generated redaction output.
+
+Browser extensions may still read page content. Review installed extensions and disable enhanced spell checking that may send typed text to an external service before processing real sensitive content.
 
 ## How to Verify
 

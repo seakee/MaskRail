@@ -17,12 +17,11 @@ describe('browser locale detection', () => {
     expect(detectLocale(['en-GB'])).toBe('en')
   })
 
-  it('matches additional supported browser languages', () => {
-    expect(detectLocale(['es-ES', 'en-US'])).toBe('es')
-    expect(detectLocale(['ja-JP', 'en-US'])).toBe('ja')
-    expect(detectLocale(['de-DE', 'en-US'])).toBe('de')
-    expect(detectLocale(['pt-BR', 'en-US'])).toBe('pt-BR')
-    expect(detectLocale(['pt-PT', 'en-US'])).toBe('pt-BR')
+  it('falls back to English for locales not published in M1', () => {
+    expect(detectLocale(['es-ES', 'en-US'])).toBe('en')
+    expect(detectLocale(['ja-JP', 'en-US'])).toBe('en')
+    expect(detectLocale(['de-DE', 'en-US'])).toBe('en')
+    expect(detectLocale(['pt-BR', 'en-US'])).toBe('en')
   })
 
   it('falls back to English for unsupported languages', () => {
@@ -35,20 +34,16 @@ describe('manual locale URL override', () => {
   it('reads supported locale overrides from search params', () => {
     expect(getLocaleFromSearch('?lang=en')).toBe('en')
     expect(getLocaleFromSearch('?lang=zh-CN')).toBe('zh-CN')
-    expect(getLocaleFromSearch('?lang=es')).toBe('es')
-    expect(getLocaleFromSearch('?lang=ja')).toBe('ja')
-    expect(getLocaleFromSearch('?lang=de')).toBe('de')
-    expect(getLocaleFromSearch('?lang=pt-BR')).toBe('pt-BR')
   })
 
   it('normalizes supported locale aliases from search params', () => {
     expect(getLocaleFromSearch('?lang=en-US')).toBe('en')
     expect(getLocaleFromSearch('?lang=zh-Hans')).toBe('zh-CN')
-    expect(getLocaleFromSearch('?lang=es-MX')).toBe('es')
-    expect(getLocaleFromSearch('?lang=ja-JP')).toBe('ja')
-    expect(getLocaleFromSearch('?lang=de-AT')).toBe('de')
-    expect(getLocaleFromSearch('?lang=pt_BR')).toBe('pt-BR')
-    expect(getLocaleFromSearch('?lang=pt-PT')).toBe('pt-BR')
+    expect(getLocaleFromSearch('?lang=es-MX')).toBeNull()
+    expect(getLocaleFromSearch('?lang=ja-JP')).toBeNull()
+    expect(getLocaleFromSearch('?lang=de-AT')).toBeNull()
+    expect(getLocaleFromSearch('?lang=pt_BR')).toBeNull()
+    expect(getLocaleFromSearch('?lang=pt-PT')).toBeNull()
   })
 
   it('ignores missing or unsupported locale overrides', () => {

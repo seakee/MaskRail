@@ -26,7 +26,7 @@ Repeated values get the same placeholder, so a redacted log remains readable wit
 
 ### Log Sanitizer
 
-Use Log Sanitizer for pasted logs, stack traces, configs, request dumps, and support snippets. You can choose rule packs, review findings, turn individual findings on or off, preview the redacted result, and export text or Markdown.
+Use Log Sanitizer for pasted logs, stack traces, configs, request dumps, and support snippets. You can also import local UTF-8 text files up to 5 MiB. You can choose rule packs, review findings, turn individual findings on or off, preview the redacted result, and export text or Markdown.
 
 Raw text stays in the browser tab. Exported files are generated locally through browser download APIs.
 
@@ -62,6 +62,7 @@ Responses include paths, counts, and summaries, not raw matched values. Set `MAS
 ## Current Limits
 
 - Detection is rule-based and can miss secrets.
+- The browser app accepts UTF-8 text files only; use the CLI for larger files.
 - CLI and MCP currently target UTF-8 text files, not binary bundles.
 - Broad personal data such as names and addresses is intentionally conservative to avoid high false positives.
 

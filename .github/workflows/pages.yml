@@ -33,11 +33,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build static site
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run browser regression
+        env:
+          VITE_MASKRAIL_GITHUB_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: pnpm test:e2e
+
+      - name: Run GitHub Pages base-path regression
+        env:
+          VITE_MASKRAIL_GITHUB_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: pnpm test:e2e:base
+
+      - name: Check and build deploy artifact
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
           VITE_MASKRAIL_GITHUB_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: pnpm build
+        run: pnpm check
 
       - name: Add Pages SPA fallback
         run: cp apps/studio/dist/index.html apps/studio/dist/404.html
