@@ -44,7 +44,7 @@ git@github.com:seakee/MaskRail.git
 
 当前主线来自 `../plan/execution-task-table.md`：
 
-- `MR-M0-04` 初始化 `public/` 远程仓库。
+- `MR-M0-06` 配置基础分支保护与 secret 策略。
 - `MR-M1-07` 配置开源演示站自动部署。
 - `MR-M1-08` 发布 `v0.1.0` 文本脱敏 MVP。
 - M0：目录治理和仓库初始化。
