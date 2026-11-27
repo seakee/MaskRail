@@ -97,7 +97,7 @@ Static JS, CSS, worker files, and the service worker may load from the same depl
 
 ## Offline Static Cache
 
-Production builds register a service worker. It caches the static app shell and same-origin static assets only.
+Production builds generate a versioned service worker precache manifest containing the main bundle, every published page chunk, and same-origin static assets. After the first online load completes, the app can refresh and open published routes offline.
 
 Do not change it to cache user logs, text file contents, or generated redaction output.
 

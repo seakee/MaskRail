@@ -6,7 +6,7 @@ MaskRail 可以降低意外暴露风险，但不能替代发布前的人工复�
 
 请不要在公开 issue 中报告安全问题。
 
-请向项目维护者私下报告，并包含：
+请通过 GitHub 仓库的 **Security -> Report a vulnerability** 私下报告，并包含：
 
 - 受影响版本或 commit
 - 复现步骤

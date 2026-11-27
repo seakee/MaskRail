@@ -72,6 +72,13 @@ pnpm dev
 pnpm check
 ```
 
+浏览器回归测试（首次运行需执行 `pnpm exec playwright install chromium`）：
+
+```bash
+pnpm test:e2e
+pnpm test:e2e:base
+```
+
 本地文件脱敏：
 
 ```bash

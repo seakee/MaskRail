@@ -74,6 +74,13 @@ Build and check:
 pnpm check
 ```
 
+Browser regression tests (run `pnpm exec playwright install chromium` first if needed):
+
+```bash
+pnpm test:e2e
+pnpm test:e2e:base
+```
+
 Run local file redaction:
 
 ```bash

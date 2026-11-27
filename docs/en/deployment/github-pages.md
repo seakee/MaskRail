@@ -15,10 +15,11 @@ The repository includes `.github/workflows/pages.yml`.
 
 On each deployment, the workflow:
 
-- installs dependencies with pnpm,
-- builds the Vite app,
+- installs dependencies with pnpm and installs Playwright Chromium,
+- runs `pnpm test:e2e` and `pnpm test:e2e:base` browser regressions,
 - sets `VITE_BASE_PATH` to the repository name for project Pages URLs,
 - sets `VITE_MASKRAIL_GITHUB_URL` to the current repository,
+- runs `pnpm check` (typecheck, unit tests, Vite build, and versioned `sw.js` precache manifest generation),
 - copies `index.html` to `404.html` for client-side route fallback,
 - uploads `apps/studio/dist/` as the Pages artifact,
 - deploys the artifact with the official GitHub Pages action.

@@ -6,7 +6,7 @@ MaskRail reduces accidental exposure, but it does not remove the need to review 
 
 Please do not report security issues in public issues.
 
-Send a private report to the project maintainer. Include:
+Use the repository's **Security -> Report a vulnerability** flow to send a private GitHub Security Advisory. Include:
 
 - affected version or commit
 - reproduction steps

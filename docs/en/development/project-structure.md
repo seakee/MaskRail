@@ -13,6 +13,9 @@ For product behavior and user-facing capability boundaries, see [Capabilities](.
 - `packages/cli`: command-line entrypoint for local file scanning and redaction.
 - `packages/mcp`: JSON-RPC MCP-style local file tools for agents.
 - `docs`: repository documentation that also backs Studio documentation topics.
+- `scripts`: build helper scripts, such as `generate-service-worker.mjs` for the versioned precache manifest.
+- `tests/e2e`: Playwright end-to-end and GitHub Pages base-path regression tests.
+- `skills/codex`: local-first redaction workflow skill for coding agents.
 
 ## Dependency flow
 
@@ -35,9 +38,10 @@ packages/mcp -> packages/local-files
 - `src/components`: shared UI pieces such as links, headers, notices, and finding lists.
 - `src/content`: static page data that is easier to maintain outside render components.
 - `src/features`: feature-specific helpers and hooks with focused tests.
-- `src/pages`: route-level page components.
+- `src/pages`: route-level page components (including `NotFoundPage`).
 - `src/i18n`: supported locales and message catalogs.
-- `src/utils`: small browser utilities such as clipboard and downloads.
+- `src/utils`: small browser utilities such as clipboard, downloads, and local UTF-8 text file loading.
+- `sw.template.js`: service worker template injected at build time with a content hash and static precache manifest.
 
 ## Common commands
 
@@ -49,6 +53,8 @@ pnpm lint
 pnpm test
 pnpm build
 pnpm check
+pnpm test:e2e
+pnpm test:e2e:base
 ```
 
 Use `pnpm check` before publishing or opening a pull request.
