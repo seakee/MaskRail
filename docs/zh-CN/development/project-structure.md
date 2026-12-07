@@ -6,10 +6,11 @@ MaskRail 是一个 pnpm workspace，包含两个静态站点应用（Studio 与�
 
 ## Workspace 布局
 
-- `apps/studio`：Vite React 应用，提供浏览器本地日志和规则工作流。
+- `apps/studio`：Vite React 应用，提供浏览器本地日志脱敏、图片手动打码与规则测试工作流。
 - `apps/docs`：独立静态文档站构建器，直接读取 `docs/` 源文件生成中英双语文档站（`doc.maskrail.com`）。
-- `packages/core`：纯 TypeScript 扫描、风险、掩码和脱敏引擎。
+- `packages/core`：纯 TypeScript 文本扫描、风险、掩码和脱敏引擎。
 - `packages/rules`：内置规则包和规则专用替换逻辑。
+- `packages/image-redactor-core`：零外部依赖的纯像素与 Canvas 本地图片打码核心包（黑框、马赛克、3 轮盒式模糊、历史栈与 EXIF 剥离导出）。
 - `packages/local-files`：CLI 和 MCP 共用的本地文本文件适配器。
 - `packages/cli`：本地文件扫描和脱敏的命令行入口。
 - `packages/mcp`：面向 Agent 的 JSON-RPC MCP 风格本地文件工具。
@@ -23,7 +24,7 @@ MaskRail 是一个 pnpm workspace，包含两个静态站点应用（Studio 与�
 依赖应该保持单向：
 
 ```txt
-apps/studio -> packages/core, packages/rules
+apps/studio -> packages/core, packages/rules, packages/image-redactor-core
 apps/docs -> docs/
 packages/rules -> packages/core
 packages/local-files -> packages/core, packages/rules
@@ -31,7 +32,7 @@ packages/cli -> packages/local-files
 packages/mcp -> packages/local-files
 ```
 
-`packages/core` 应保持浏览器安全，并且不依赖 Node。`packages/local-files`、`packages/cli` 和 `packages/mcp` 是 Node 专属边界。
+`packages/core`、`packages/rules` 与 `packages/image-redactor-core` 保持浏览器安全且不依赖 Node。`packages/local-files`、`packages/cli` 和 `packages/mcp` 是 Node 专属边界。
 
 ## Studio 代码组织
 

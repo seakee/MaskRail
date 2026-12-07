@@ -6,10 +6,11 @@ For product behavior and user-facing capability boundaries, see [Capabilities](.
 
 ## Workspace layout
 
-- `apps/studio`: Vite React app for browser-local log and rule workflows.
+- `apps/studio`: Vite React app for browser-local log sanitizing, manual image redaction, and rule testing workflows.
 - `apps/docs`: standalone static documentation site builder that reads directly from `docs/` to produce the bilingual docs site (`doc.maskrail.com`).
-- `packages/core`: pure TypeScript scan, risk, mask, and redact engine.
+- `packages/core`: pure TypeScript text scan, risk, mask, and redact engine.
 - `packages/rules`: built-in rule packs and rule-specific replacements.
+- `packages/image-redactor-core`: zero-dependency pixel and HTML Canvas local image redaction engine (solid black, mosaic, 3-pass box blur, history stack, and EXIF-stripping export).
 - `packages/local-files`: local text-file adapter shared by CLI and MCP.
 - `packages/cli`: command-line entrypoint for local file scanning and redaction.
 - `packages/mcp`: JSON-RPC MCP-style local file tools for agents.
@@ -23,7 +24,7 @@ For product behavior and user-facing capability boundaries, see [Capabilities](.
 Dependencies should flow in one direction:
 
 ```txt
-apps/studio -> packages/core, packages/rules
+apps/studio -> packages/core, packages/rules, packages/image-redactor-core
 apps/docs -> docs/
 packages/rules -> packages/core
 packages/local-files -> packages/core, packages/rules
@@ -31,7 +32,7 @@ packages/cli -> packages/local-files
 packages/mcp -> packages/local-files
 ```
 
-`packages/core` should stay browser-safe and Node-independent. `packages/local-files`, `packages/cli`, and `packages/mcp` are the Node-specific boundary.
+`packages/core`, `packages/rules`, and `packages/image-redactor-core` stay browser-safe and Node-independent. `packages/local-files`, `packages/cli`, and `packages/mcp` are the Node-specific boundary.
 
 ## Studio organization
 

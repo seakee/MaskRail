@@ -10,6 +10,7 @@
 
 ## 工具
 
+- [图片打码](./tools/image-redactor.md)
 - [CLI](./tools/cli.md)
 - [MCP](./tools/mcp.md)
 

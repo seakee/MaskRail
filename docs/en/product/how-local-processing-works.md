@@ -8,9 +8,13 @@ Log Sanitizer scans text in memory with TypeScript rule packs. Redaction happens
 
 CLI and MCP use the same engine, but operate on local file paths and return summaries instead of raw matches.
 
+## Images
+
+Image Redactor decodes local `PNG / JPEG / WebP` files in browser memory and applies solid black fill, mosaic, or 3-pass box blur directly on Canvas pixel buffers via `@maskrail/image-redactor-core`. Exports re-encode pixels from a clean `<canvas>`, stripping EXIF tags, GPS data, and embedded preview thumbnails.
+
 ## Network Requests
 
-MaskRail does not send logs, text file contents, or generated redaction output to a server.
+MaskRail does not send logs, text file contents, images, redaction coordinates, or generated outputs to a server.
 
 Static assets and the service worker load only from the same deployment origin.
 

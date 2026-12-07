@@ -8,9 +8,13 @@ Log Sanitizer 使用 TypeScript 规则引擎在内存中完成文本扫描与替
 
 CLI 与 MCP 复用同一套脱敏引擎，通过本地文件路径直接读写磁盘，仅向调用方返回脱敏摘要而不回显原始命中值。
 
+## 图片处理
+
+Image Redactor 在浏览器内存中解码本地 `PNG / JPEG / WebP` 图像，并由 `@maskrail/image-redactor-core` 直接操作 Canvas 像素缓冲区执行黑框、马赛克或 3 轮盒式模糊。导出时基于干净 `<canvas>` 重新编码为新文件，天然剥离原始文件的 EXIF、GPS 与内嵌预览缩略图。
+
 ## 网络请求
 
-MaskRail 不会将用户日志、本地文本文件内容或生成的脱敏输出上传至任何服务器。
+MaskRail 不会将用户日志、本地文本文件、截图图像、打码区域坐标或生成的脱敏输出上传至任何服务器。
 
 页面静态资源与 Service Worker 仅从当前同源站点加载。
 

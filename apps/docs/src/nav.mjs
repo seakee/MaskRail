@@ -86,6 +86,7 @@ export const SIDEBAR = {
     {
       title: 'Tools',
       items: [
+        { slug: 'tools/image-redactor', label: 'Image Redactor' },
         { slug: 'tools/cli', label: 'MaskRail CLI' },
         { slug: 'tools/mcp', label: 'MaskRail MCP' },
       ],
@@ -131,6 +132,7 @@ export const SIDEBAR = {
     {
       title: '工具',
       items: [
+        { slug: 'tools/image-redactor', label: '图片打码' },
         { slug: 'tools/cli', label: 'MaskRail CLI' },
         { slug: 'tools/mcp', label: 'MaskRail MCP' },
       ],

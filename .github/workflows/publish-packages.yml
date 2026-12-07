@@ -45,10 +45,19 @@ jobs:
       - name: Run baseline checks and build
         run: pnpm check
 
-      - name: Publish @maskrail/core and @maskrail/rules
+      - name: Publish updated @maskrail packages (idempotent)
         run: |
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
-            pnpm --filter @maskrail/core --filter @maskrail/rules publish --access public --no-git-checks --dry-run
-          else
-            pnpm -r --filter @maskrail/core --filter @maskrail/rules publish --access public --no-git-checks --report-summary
-          fi
+          for dir in packages/core packages/rules packages/image-redactor-core; do
+            name=$(node -p "require('./${dir}/package.json').name")
+            version=$(node -p "require('./${dir}/package.json').version")
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "Skipping ${name}@${version} (already published on npm)"
+              continue
+            fi
+            echo "Publishing ${name}@${version}..."
+            if [ "${{ inputs.dry_run }}" = "true" ]; then
+              pnpm --dir "${dir}" publish --access public --no-git-checks --dry-run
+            else
+              pnpm --dir "${dir}" publish --access public --no-git-checks --report-summary
+            fi
+          done

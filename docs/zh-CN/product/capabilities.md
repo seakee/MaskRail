@@ -1,12 +1,13 @@
 # 功能能力
 
-MaskRail 为开发日志、配置片段、请求报文及排障附件提供本地优先的文本脱敏能力。本文说明各组件的适用场景与输出边界。
+MaskRail 为开发日志、配置片段、请求报文、排障截图与本地文件提供本地优先的脱敏能力。本文说明各组件的适用场景与输出边界。
 
 ## 快速了解
 
 | 需求 | 使用 | 得到什么 |
 | --- | --- | --- |
 | 分享前清理文本 | Log Sanitizer、CLI、MCP、Rule Tester | 脱敏文本、掩码预览和摘要计数 |
+| 分享前遮挡截图敏感区 | Image Redactor（浏览器本地） | 黑框 / 马赛克 / 模糊覆盖且剥离 EXIF 的脱敏图片 |
 | 检查或扩展检测规则 | Rule Tester 和规则文档 | 规则包结果、示例和脱敏预览 |
 | 在自动化流程里使用 MaskRail | CLI 和 MCP | 基于本地文件路径的安全工作流 |
 | 避免助手接触原始内容 | MCP 工具 | 基于路径和脱敏输出的工作流 |
@@ -24,13 +25,13 @@ MaskRail 为开发日志、配置片段、请求报文及排障附件提供本�
 
 ## 公共 npm 核心包
 
-`@maskrail/core` 与 `@maskrail/rules` 已发布至公共 npm（`AGPL-3.0-only`），可直接集成到内部排障脚本、日志流水线或浏览器工具中：
+`@maskrail/core`、`@maskrail/rules` 与 `@maskrail/image-redactor-core` 均已发布至公共 npm（`AGPL-3.0-only`），可直接集成到内部排障脚本、日志流水线或浏览器工具中：
 
 ```bash
-pnpm add @maskrail/core @maskrail/rules
+pnpm add @maskrail/core @maskrail/rules @maskrail/image-redactor-core
 ```
 
-两个核心包无外部运行依赖，并提供完整 TypeScript 类型声明。
+核心包均无外部运行依赖，并提供完整 TypeScript 类型声明。
 
 ## 浏览器工具
 
@@ -39,6 +40,10 @@ pnpm add @maskrail/core @maskrail/rules
 Log Sanitizer 适用于粘贴的日志、报错堆栈、配置文件、请求报文与排障片段，也支持导入不超过 5 MiB 的本地 UTF-8 纯文本文件。用户可按需启停规则包、核对命中项、单独开关每处脱敏结果、预览输出，并导出为纯文本或 Markdown。
 
 原始文本仅停留在当前浏览器标签页内存中，导出文件通过浏览器本地下载接口生成。
+
+### Image Redactor（图片打码）
+
+Image Redactor 支持在浏览器本地导入 PNG、JPEG、WebP 截图（或直接按 `Ctrl/Cmd+V` 粘贴），通过手动拖拽画框应用纯黑实心框、马赛克或 3 轮盒式模糊，支持撤销/重做，并从干净 Canvas 重新编码导出（自动剥离 EXIF、GPS 与未打码的内嵌缩略图）。详细安全模型见 [图片打码](../tools/image-redactor.md)。
 
 ### Rule Tester
 
@@ -71,16 +76,16 @@ CLI 读取本地 UTF-8 文件，写入脱敏输出，并打印 JSON 摘要。它
 
 ## 当前限制
 
-- 检测基于规则引擎实现，仍存在遗漏部分敏感信息的可能。
-- 浏览器版本仅接受 UTF-8 纯文本文件；大体积日志应优先使用 CLI 处理。
+- 文本检测基于规则引擎实现，仍存在遗漏部分敏感信息的可能。
+- 图片打码仅提供手动视觉打码，不包含 OCR、自动识别或批量队列处理，导出前须人工复查；高风险凭证优先使用纯黑实心框。
+- 浏览器文本工具仅接受 UTF-8 纯文本文件；大体积日志应优先使用 CLI 处理。
 - CLI 与 MCP 当前面向 UTF-8 纯文本文件，不处理二进制归档或媒体文件。
 - 对姓名、住址等泛化个人身份信息保持保守策略，以控制误报率。
 
 ## 开源路线图（尚未发布）
 
-当前已开源版本聚焦于纯文本与配置文件的本地脱敏。以下能力处于后续开源规划中，**尚未包含在当前发布版本内**：
+当前已开源版本覆盖纯文本、配置文件与手动图片视觉脱敏。以下能力处于后续开源规划中，**尚未包含在当前发布版本内**：
 
-- 本地图片手动打码 MVP（无 OCR、无云端处理）
 - 本地 PDF 视觉脱敏与逐页重建 MVP（不保留原始文本层）
 
 ## 相关文档
@@ -88,6 +93,7 @@ CLI 读取本地 UTF-8 文件，写入脱敏输出，并打印 JSON 摘要。它
 - [项目结构](../development/project-structure.md)
 - [规则覆盖](../development/rule-coverage.md)
 - [规则编写](../development/rule-authoring.md)
+- [图片打码](../tools/image-redactor.md)
 - [CLI](../tools/cli.md)
 - [MCP](../tools/mcp.md)
 - [隐私模型](./privacy-model.md)
