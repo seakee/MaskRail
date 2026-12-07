@@ -22,6 +22,16 @@ The default rules cover common leak patterns in developer workflows: API keys, b
 
 Repeated values get the same placeholder, so a redacted log remains readable without preserving the secret. When rules overlap, MaskRail favors higher-risk and more specific matches.
 
+## Public npm Core Packages
+
+`@maskrail/core` and `@maskrail/rules` are published on public npm under `AGPL-3.0-only` for embedding into internal tooling, log pipelines, or browser apps:
+
+```bash
+pnpm add @maskrail/core @maskrail/rules
+```
+
+Both packages ship with zero runtime dependencies and full TypeScript declarations.
+
 ## Browser Tools
 
 ### Log Sanitizer
@@ -65,6 +75,13 @@ Responses include paths, counts, and summaries, not raw matched values. Set `MAS
 - The browser app accepts UTF-8 text files only; use the CLI for larger files.
 - CLI and MCP currently target UTF-8 text files, not binary bundles.
 - Broad personal data such as names and addresses is intentionally conservative to avoid high false positives.
+
+## Open-Source Roadmap (Not Yet Released)
+
+The current open-source release focuses strictly on local text and config redaction. The following capabilities are planned for future open-source milestones and are **not yet included in the current release**:
+
+- Local manual image masking MVP (no OCR, no cloud processing)
+- Local visual PDF redaction and rasterized page rebuild MVP (no original text layer retained)
 
 ## Related Docs
 

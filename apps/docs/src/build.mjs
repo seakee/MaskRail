@@ -1,0 +1,811 @@
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Marked } from 'marked'
+import { createHighlighter } from 'shiki'
+import {
+  GITHUB_REPO_URL,
+  LOCALES,
+  MAIN_APP_URL,
+  OPEN_DEMO_URL,
+  SIDEBAR,
+  SITE_URL,
+  slugToUrl,
+  UI_TEXT,
+} from './nav.mjs'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+const DEFAULT_DOCS_DIR = resolve(__dirname, '../../../docs')
+const DEFAULT_OUT_DIR = resolve(__dirname, '../dist')
+const ASSETS_SRC_DIR = resolve(__dirname, './assets')
+
+const SUPPORTED_SHIKI_LANGS = new Set([
+  'bash',
+  'sh',
+  'shell',
+  'ts',
+  'tsx',
+  'typescript',
+  'js',
+  'javascript',
+  'json',
+  'yaml',
+  'yml',
+  'html',
+  'css',
+  'markdown',
+  'md',
+])
+
+const BRAND_LOGO_SVG = `<svg class="brand-logo" width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <rect width="64" height="64" rx="15" fill="#131615" />
+  <rect x="14" y="14" width="5.5" height="36" rx="2.75" fill="#F4F5F2" />
+  <rect x="25" y="14.5" width="25" height="6.5" rx="3.25" fill="#F4F5F2" />
+  <rect x="25" y="28.75" width="7.5" height="6.5" rx="3.25" fill="#F4F5F2" fill-opacity="0.52" />
+  <rect x="35.5" y="28" width="15.5" height="8" rx="3.6" fill="#14B8A6" />
+  <rect x="25" y="43" width="19" height="6.5" rx="3.25" fill="#F4F5F2" />
+</svg>`
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+function stripHtmlTags(html) {
+  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+}
+
+function slugifyHeading(text, usedIds) {
+  const plain = stripHtmlTags(text)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-')
+  const base = plain || 'section'
+  const count = usedIds.get(base) ?? 0
+  usedIds.set(base, count + 1)
+  return count === 0 ? base : `${base}-${count + 1}`
+}
+
+function collectMarkdownFiles(dir, rootDir = dir) {
+  const results = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      results.push(...collectMarkdownFiles(full, rootDir))
+    } else if (entry.name.endsWith('.md')) {
+      results.push(relative(rootDir, full).replace(/\\/g, '/'))
+    }
+  }
+  return results.sort()
+}
+
+function fileRelToSlug(relFile) {
+  const noExt = relFile.replace(/\.md$/, '')
+  if (noExt === 'index') return 'index'
+  return noExt
+}
+
+function extractPlainExcerpt(markdown) {
+  const withoutCode = markdown.replace(/```[\s\S]*?```/g, ' ')
+  const lines = withoutCode
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        l.length > 0 &&
+        !l.startsWith('#') &&
+        !l.startsWith('|') &&
+        !l.startsWith('```') &&
+        !l.startsWith('---'),
+    )
+  const first = lines[0] || ''
+  return first
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[`*_]/g, '')
+    .slice(0, 160)
+    .trim()
+}
+
+function extractSearchBody(markdown) {
+  return markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[#>*`|_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 2400)
+}
+
+function resolveDocLink(rawHref, sourceFile, docsRoot) {
+  if (!rawHref) return { href: '', external: false }
+  if (/^(https?:|mailto:)/i.test(rawHref)) {
+    return { href: rawHref, external: true }
+  }
+  if (rawHref.startsWith('#')) {
+    return { href: rawHref, external: false }
+  }
+
+  const [pathPart, hashPart] = rawHref.split('#')
+  const suffix = hashPart ? `#${hashPart}` : ''
+
+  const targetAbs = resolve(dirname(sourceFile), pathPart)
+  const normalizedRoot = docsRoot.endsWith('/') ? docsRoot : `${docsRoot}/`
+  if (targetAbs !== docsRoot && !targetAbs.startsWith(normalizedRoot)) {
+    throw new Error(
+      `Docs Gate failed: link "${rawHref}" in "${relative(docsRoot, sourceFile)}" escapes docs root.`,
+    )
+  }
+
+  let resolvedMd = null
+  if (existsSync(targetAbs)) {
+    const stat = statSync(targetAbs)
+    if (stat.isDirectory()) {
+      const idx = join(targetAbs, 'index.md')
+      if (existsSync(idx)) resolvedMd = idx
+    } else if (targetAbs.endsWith('.md')) {
+      resolvedMd = targetAbs
+    } else {
+      const relAsset = relative(docsRoot, targetAbs).replace(/\\/g, '/')
+      return { href: `/${relAsset}${suffix}`, external: false }
+    }
+  } else if (existsSync(`${targetAbs}.md`)) {
+    resolvedMd = `${targetAbs}.md`
+  }
+
+  if (!resolvedMd) {
+    throw new Error(
+      `Docs Gate failed: broken relative link "${rawHref}" in "${relative(docsRoot, sourceFile)}".`,
+    )
+  }
+
+  const relFromRoot = relative(docsRoot, resolvedMd).replace(/\\/g, '/')
+  if (relFromRoot === 'index.md') {
+    return { href: `/${suffix}`, external: false }
+  }
+
+  const [locale, ...rest] = relFromRoot.split('/')
+  if (!LOCALES.includes(locale)) {
+    throw new Error(
+      `Docs Gate failed: link "${rawHref}" in "${relative(docsRoot, sourceFile)}" targets unsupported locale "${locale}".`,
+    )
+  }
+  const slug = fileRelToSlug(rest.join('/'))
+  return { href: `${slugToUrl(locale, slug)}${suffix}`, external: false }
+}
+
+function themeInitScript() {
+  return `<script>
+(() => {
+  try {
+    const saved = window.localStorage.getItem('maskrail-docs-theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const theme = saved === 'dark' || saved === 'light' ? saved : (prefersDark ? 'dark' : 'light');
+    document.documentElement.dataset.theme = theme;
+  } catch {
+    document.documentElement.dataset.theme = 'light';
+  }
+})();
+</script>`
+}
+
+function renderDocPage({
+  locale,
+  slug,
+  sectionTitle,
+  title,
+  description,
+  contentHtml,
+  headings,
+  prevPage,
+  nextPage,
+  sourceRelPath,
+  siteUrl,
+}) {
+  const ui = UI_TEXT[locale]
+  const otherLocale = locale === 'zh-CN' ? 'en' : 'zh-CN'
+  const canonicalUrl = `${siteUrl}${slugToUrl(locale, slug)}`
+  const enUrl = `${siteUrl}${slugToUrl('en', slug)}`
+  const zhUrl = `${siteUrl}${slugToUrl('zh-CN', slug)}`
+  const switchLangHref = slugToUrl(otherLocale, slug)
+  const fullTitle = slug === 'index' ? ui.siteTitle : `${title} — ${ui.siteTitle}`
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        name: fullTitle,
+        url: canonicalUrl,
+        inLanguage: ui.langAttr,
+        description,
+        isPartOf: {
+          '@type': 'WebSite',
+          name: ui.siteTitle,
+          url: `${siteUrl}/${locale}/`,
+        },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: ui.siteTitle,
+            item: `${siteUrl}/${locale}/`,
+          },
+          ...(slug === 'index'
+            ? []
+            : [
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: title,
+                  item: canonicalUrl,
+                },
+              ]),
+        ],
+      },
+    ],
+  }
+
+  const sidebarHtml = SIDEBAR[locale]
+    .map(
+      (group) => `
+      <div class="nav-group">
+        <p class="nav-group-title">${escapeHtml(group.title)}</p>
+        <ul class="nav-group-list">
+          ${group.items
+            .map((item) => {
+              const href = slugToUrl(locale, item.slug)
+              const active = item.slug === slug ? ' aria-current="page"' : ''
+              return `<li><a class="nav-item-link" href="${escapeHtml(href)}"${active}>${escapeHtml(item.label)}</a></li>`
+            })
+            .join('\n')}
+        </ul>
+      </div>`,
+    )
+    .join('\n')
+
+  const tocHtml =
+    headings.length > 0
+      ? `<aside class="docs-toc" aria-label="${escapeHtml(ui.tocTitle)}">
+          <p class="toc-title">${escapeHtml(ui.tocTitle)}</p>
+          <ul class="toc-list">
+            ${headings
+              .map(
+                (h) =>
+                  `<li><a class="toc-link depth-${h.depth}" href="#${encodeURIComponent(h.id)}">${escapeHtml(h.text)}</a></li>`,
+              )
+              .join('\n')}
+          </ul>
+        </aside>`
+      : `<aside class="docs-toc" aria-hidden="true"></aside>`
+
+  const pagerHtml =
+    prevPage || nextPage
+      ? `<nav class="pager-grid" aria-label="Pagination">
+          ${
+            prevPage
+              ? `<a class="pager-card is-prev" href="${escapeHtml(prevPage.url)}">
+                  <span class="pager-dir">← ${escapeHtml(ui.prevLabel)}</span>
+                  <span class="pager-title">${escapeHtml(prevPage.label)}</span>
+                </a>`
+              : ''
+          }
+          ${
+            nextPage
+              ? `<a class="pager-card is-next" href="${escapeHtml(nextPage.url)}">
+                  <span class="pager-dir">${escapeHtml(ui.nextLabel)} →</span>
+                  <span class="pager-title">${escapeHtml(nextPage.label)}</span>
+                </a>`
+              : ''
+          }
+        </nav>`
+      : ''
+
+  const breadcrumbHtml =
+    slug === 'index'
+      ? ''
+      : `<nav class="docs-breadcrumb" aria-label="Breadcrumb">
+          <a href="${escapeHtml(slugToUrl(locale, 'index'))}">${escapeHtml(ui.siteTitle)}</a>
+          <span aria-hidden="true">/</span>
+          <span>${escapeHtml(sectionTitle)}</span>
+        </nav>`
+
+  return `<!doctype html>
+<html lang="${escapeHtml(ui.langAttr)}" data-locale="${escapeHtml(locale)}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${escapeHtml(fullTitle)}</title>
+    <meta name="description" content="${escapeHtml(description)}" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f1212" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+    <link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}" />
+    <link rel="alternate" hreflang="zh-CN" href="${escapeHtml(zhUrl)}" />
+    <link rel="alternate" hreflang="x-default" href="${escapeHtml(enUrl)}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="MaskRail Docs" />
+    <meta property="og:locale" content="${locale === 'zh-CN' ? 'zh_CN' : 'en_US'}" />
+    <meta property="og:title" content="${escapeHtml(fullTitle)}" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="${escapeHtml(fullTitle)}" />
+    <meta name="twitter:description" content="${escapeHtml(description)}" />
+    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+    <link rel="stylesheet" href="/assets/docs.css" />
+    ${themeInitScript()}
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">${escapeHtml(ui.skipToContent)}</a>
+
+    <header class="docs-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <button
+            id="mobile-menu-toggle"
+            class="mobile-menu-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="docs-sidebar"
+          >
+            ${escapeHtml(ui.menuBtn)}
+          </button>
+          <a class="brand-link" href="${escapeHtml(slugToUrl(locale, 'index'))}">
+            ${BRAND_LOGO_SVG}
+            <span class="brand-name">MaskRail</span>
+            <span class="brand-tag">${escapeHtml(ui.brandTag)}</span>
+          </a>
+        </div>
+
+        <div class="header-center">
+          <button id="search-trigger" class="search-trigger" type="button">
+            <span>${escapeHtml(ui.searchBtn)}…</span>
+            <span class="search-kbd">⌘K</span>
+          </button>
+        </div>
+
+        <div class="header-right">
+          <nav class="header-ext-nav" aria-label="External links">
+            <a class="header-link" href="${MAIN_APP_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(ui.navLinks.workbench)}</a>
+            <a class="header-link" href="${OPEN_DEMO_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(ui.navLinks.demo)}</a>
+            <a class="header-link" href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer">${escapeHtml(ui.navLinks.github)}</a>
+          </nav>
+          <button id="theme-toggle" class="chrome-btn" type="button" aria-label="${escapeHtml(ui.themeToggleAria)}">☾</button>
+          <a class="chrome-btn" href="${escapeHtml(switchLangHref)}" data-save-lang="${escapeHtml(ui.switchLangTarget)}">${escapeHtml(ui.switchLangLabel)}</a>
+        </div>
+      </div>
+    </header>
+
+    <div id="sidebar-scrim" class="sidebar-scrim" data-open="false"></div>
+
+    <div class="docs-shell">
+      <aside id="docs-sidebar" class="docs-sidebar" data-open="false" aria-label="Documentation navigation">
+        ${sidebarHtml}
+      </aside>
+
+      <main id="main-content" class="docs-main">
+        <article class="docs-article">
+          ${breadcrumbHtml}
+          <div class="prose">
+            ${contentHtml}
+          </div>
+
+          <div class="article-meta-bar">
+            <a
+              href="${GITHUB_REPO_URL}/blob/main/docs/${escapeHtml(sourceRelPath)}"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              ${escapeHtml(ui.editOnGitHub)} →
+            </a>
+            <span>AGPL-3.0-only</span>
+          </div>
+
+          ${pagerHtml}
+
+          <footer class="docs-footer">
+            ${escapeHtml(ui.footerNote)}
+          </footer>
+        </article>
+      </main>
+
+      ${tocHtml}
+    </div>
+
+    <div id="search-backdrop" class="search-backdrop" data-open="false" data-empty-text="${escapeHtml(ui.searchEmpty)}">
+      <div class="search-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(ui.searchBtn)}">
+        <div class="search-input-wrap">
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            placeholder="${escapeHtml(ui.searchPlaceholder)}"
+            spellcheck="false"
+            autocorrect="off"
+            autocapitalize="off"
+            autocomplete="off"
+          />
+          <span class="search-kbd">Esc</span>
+        </div>
+        <div id="search-results" class="search-results"></div>
+        <div class="search-foot">${escapeHtml(ui.searchHint)}</div>
+      </div>
+    </div>
+
+    <script src="/assets/docs.js" defer></script>
+  </body>
+</html>
+`
+}
+
+function renderGatewayHtml(siteUrl) {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MaskRail Documentation</title>
+    <meta name="description" content="${escapeHtml(UI_TEXT.en.homeDescription)}" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="${escapeHtml(siteUrl)}/en/" />
+    <link rel="alternate" hreflang="en" href="${escapeHtml(siteUrl)}/en/" />
+    <link rel="alternate" hreflang="zh-CN" href="${escapeHtml(siteUrl)}/zh-CN/" />
+    <link rel="alternate" hreflang="x-default" href="${escapeHtml(siteUrl)}/en/" />
+    <link rel="stylesheet" href="/assets/docs.css" />
+    <script>
+      (() => {
+        try {
+          const ua = navigator.userAgent || '';
+          const isBot = /bot|crawl|spider|slurp|bingpreview|mediapartners|facebookexternalhit|twitterbot|linkedinbot|discordbot|slackbot/i.test(ua);
+          if (!isBot) {
+            const saved = window.localStorage.getItem('maskrail-docs-lang');
+            const primary = ((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+            const target = saved === 'zh-CN' || saved === 'en' ? '/' + saved + '/' : (primary.startsWith('zh') ? '/zh-CN/' : '/en/');
+            window.location.replace(target + window.location.search + window.location.hash);
+            return;
+          }
+        } catch {}
+      })();
+    </script>
+    ${themeInitScript()}
+  </head>
+  <body>
+    <main class="center-shell">
+      <div class="center-card">
+        <a class="brand-link" href="/en/">
+          ${BRAND_LOGO_SVG}
+          <span class="brand-name">MaskRail</span>
+          <span class="brand-tag">Docs</span>
+        </a>
+        <h1>MaskRail Documentation / 开源文档</h1>
+        <p>Select your preferred documentation language. / 请选择阅读语言。</p>
+        <div class="lang-btn-row">
+          <a class="lang-btn is-primary" href="/en/" data-save-lang="en">English Documentation →</a>
+          <a class="lang-btn" href="/zh-CN/" data-save-lang="zh-CN">简体中文文档 →</a>
+        </div>
+      </div>
+    </main>
+    <script src="/assets/docs.js" defer></script>
+  </body>
+</html>
+`
+}
+
+function renderNotFoundHtml() {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>404 — MaskRail Docs</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/docs.css" />
+    ${themeInitScript()}
+  </head>
+  <body>
+    <main class="center-shell">
+      <div class="center-card">
+        <span class="brand-tag">404</span>
+        <h1>Page not found / 页面不存在</h1>
+        <p>The requested documentation path does not exist. / 你访问的文档路径不存在。</p>
+        <div class="lang-btn-row">
+          <a class="lang-btn is-primary" href="/en/">English Docs</a>
+          <a class="lang-btn" href="/zh-CN/">简体中文文档</a>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
+`
+}
+
+export async function buildDocs({
+  docsDir = DEFAULT_DOCS_DIR,
+  outDir = DEFAULT_OUT_DIR,
+  siteUrl = SITE_URL,
+} = {}) {
+  const docsRoot = resolve(docsDir)
+  const distRoot = resolve(outDir)
+
+  // Docs Gate 1: Verify locale symmetry between en/ and zh-CN/
+  const filesByLocale = {}
+  for (const locale of LOCALES) {
+    const localeDir = join(docsRoot, locale)
+    if (!existsSync(localeDir)) {
+      throw new Error(`Docs Gate failed: missing locale directory "${locale}".`)
+    }
+    filesByLocale[locale] = collectMarkdownFiles(localeDir)
+  }
+
+  const baseFiles = filesByLocale[LOCALES[0]]
+  for (const locale of LOCALES.slice(1)) {
+    const current = filesByLocale[locale]
+    const missingInCurrent = baseFiles.filter((f) => !current.includes(f))
+    const extraInCurrent = current.filter((f) => !baseFiles.includes(f))
+    if (missingInCurrent.length > 0 || extraInCurrent.length > 0) {
+      throw new Error(
+        `Docs Gate failed: locale mismatch between "${LOCALES[0]}" and "${locale}". Missing: [${missingInCurrent.join(', ')}], Extra: [${extraInCurrent.join(', ')}]`,
+      )
+    }
+  }
+
+  // Docs Gate 2: Verify sidebar config covers every markdown file exactly once
+  for (const locale of LOCALES) {
+    const diskSlugs = new Set(filesByLocale[locale].map(fileRelToSlug))
+    const navSlugs = new Set()
+    for (const group of SIDEBAR[locale]) {
+      for (const item of group.items) {
+        if (!diskSlugs.has(item.slug)) {
+          throw new Error(
+            `Docs Gate failed: sidebar references missing page "${locale}/${item.slug}.md".`,
+          )
+        }
+        if (navSlugs.has(item.slug)) {
+          throw new Error(`Docs Gate failed: duplicate sidebar entry "${locale}/${item.slug}".`)
+        }
+        navSlugs.add(item.slug)
+      }
+    }
+    for (const slug of diskSlugs) {
+      if (!navSlugs.has(slug)) {
+        throw new Error(
+          `Docs Gate failed: page "${locale}/${slug}.md" is not listed in apps/docs/src/nav.mjs.`,
+        )
+      }
+    }
+  }
+
+  // Initialize Shiki dual-theme highlighter once per build
+  const highlighter = await createHighlighter({
+    themes: ['github-light-default', 'github-dark-default'],
+    langs: ['bash', 'ts', 'tsx', 'js', 'json', 'yaml', 'html', 'css', 'markdown'],
+  })
+
+  try {
+    rmSync(distRoot, { recursive: true, force: true })
+    mkdirSync(join(distRoot, 'assets'), { recursive: true })
+
+    // Copy static chrome assets & docs/assets (if non-empty)
+    cpSync(join(ASSETS_SRC_DIR, 'docs.css'), join(distRoot, 'assets', 'docs.css'))
+    cpSync(join(ASSETS_SRC_DIR, 'docs.js'), join(distRoot, 'assets', 'docs.js'))
+    cpSync(join(ASSETS_SRC_DIR, 'favicon.svg'), join(distRoot, 'favicon.svg'))
+    cpSync(join(ASSETS_SRC_DIR, '_headers'), join(distRoot, '_headers'))
+
+    const sharedDocsAssets = join(docsRoot, 'assets')
+    if (existsSync(sharedDocsAssets)) {
+      for (const entry of readdirSync(sharedDocsAssets)) {
+        if (entry === '.gitkeep') continue
+        cpSync(join(sharedDocsAssets, entry), join(distRoot, 'assets', entry), {
+          recursive: true,
+        })
+      }
+    }
+
+    const searchIndex = []
+    const sitemapEntries = []
+    let pageCount = 0
+
+    for (const locale of LOCALES) {
+      const ui = UI_TEXT[locale]
+      const flatNav = SIDEBAR[locale].flatMap((group) =>
+        group.items.map((item) => ({
+          ...item,
+          sectionTitle: group.title,
+          url: slugToUrl(locale, item.slug),
+        })),
+      )
+
+      for (let i = 0; i < flatNav.length; i += 1) {
+        const current = flatNav[i]
+        const relFile = current.slug === 'index' ? 'index.md' : `${current.slug}.md`
+        const sourceRelPath = `${locale}/${relFile}`
+        const sourceFile = join(docsRoot, locale, relFile)
+        const rawMarkdown = readFileSync(sourceFile, 'utf8')
+
+        // Docs Gate 3: Validate unique H1
+        const h1Matches = [...rawMarkdown.matchAll(/^#\s+(.+)$/gm)]
+        if (h1Matches.length !== 1) {
+          throw new Error(
+            `Docs Gate failed: "${sourceRelPath}" must contain exactly one "# H1" heading (found ${h1Matches.length}).`,
+          )
+        }
+        const h1Title = h1Matches[0][1].trim()
+
+        const headings = []
+        const usedIds = new Map()
+
+        const md = new Marked({ gfm: true, breaks: false })
+        md.use({
+          renderer: {
+            heading({ tokens, depth }) {
+              const inlineHtml = this.parser.parseInline(tokens)
+              const plainText = stripHtmlTags(inlineHtml)
+              if (depth === 1) {
+                return `<h1>${inlineHtml}</h1>\n`
+              }
+              const id = slugifyHeading(plainText, usedIds)
+              if (depth === 2 || depth === 3) {
+                headings.push({ depth, id, text: plainText })
+              }
+              return `<h${depth} id="${escapeHtml(id)}">${inlineHtml}<a class="heading-anchor" href="#${encodeURIComponent(id)}" aria-label="Link to ${escapeHtml(plainText)}">#</a></h${depth}>\n`
+            },
+            link({ href, title: linkTitle, tokens }) {
+              const labelHtml = this.parser.parseInline(tokens)
+              const resolved = resolveDocLink(href, sourceFile, docsRoot)
+              const titleAttr = linkTitle ? ` title="${escapeHtml(linkTitle)}"` : ''
+              const extAttrs = resolved.external ? ' target="_blank" rel="noopener noreferrer"' : ''
+              return `<a href="${escapeHtml(resolved.href)}"${titleAttr}${extAttrs}>${labelHtml}</a>`
+            },
+            code({ text, lang }) {
+              const rawLang = (lang || 'text').trim().toLowerCase()
+              const normalizedLang = rawLang === 'yml' ? 'yaml' : rawLang
+              const shikiLang = SUPPORTED_SHIKI_LANGS.has(normalizedLang) ? normalizedLang : 'text'
+              const highlighted = highlighter.codeToHtml(text, {
+                lang: shikiLang,
+                themes: {
+                  light: 'github-light-default',
+                  dark: 'github-dark-default',
+                },
+              })
+              return `<div class="code-block">
+                <div class="code-block-bar">
+                  <span class="code-lang">${escapeHtml(rawLang || 'text')}</span>
+                  <button
+                    type="button"
+                    class="code-copy-btn"
+                    data-copy-label="${escapeHtml(ui.copyBtn)}"
+                    data-copied-label="${escapeHtml(ui.copiedBtn)}"
+                  >${escapeHtml(ui.copyBtn)}</button>
+                </div>
+                ${highlighted}
+              </div>\n`
+            },
+            table(token) {
+              const headerCells = token.header
+                .map((cell) => {
+                  const align = cell.align ? ` style="text-align:${cell.align}"` : ''
+                  return `<th${align}>${this.parser.parseInline(cell.tokens)}</th>`
+                })
+                .join('')
+              const bodyRows = token.rows
+                .map(
+                  (row) =>
+                    `<tr>${row
+                      .map((cell) => {
+                        const align = cell.align ? ` style="text-align:${cell.align}"` : ''
+                        return `<td${align}>${this.parser.parseInline(cell.tokens)}</td>`
+                      })
+                      .join('')}</tr>`,
+                )
+                .join('\n')
+              return `<div class="table-wrap"><table><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>\n`
+            },
+          },
+        })
+
+        const contentHtml = md.parse(rawMarkdown)
+        const excerpt = extractPlainExcerpt(rawMarkdown) || ui.homeDescription
+        const description = current.slug === 'index' ? ui.homeDescription : excerpt
+
+        const pageHtml = renderDocPage({
+          locale,
+          slug: current.slug,
+          sectionTitle: current.sectionTitle,
+          title: h1Title,
+          description,
+          contentHtml,
+          headings,
+          prevPage: i > 0 ? flatNav[i - 1] : null,
+          nextPage: i < flatNav.length - 1 ? flatNav[i + 1] : null,
+          sourceRelPath,
+          siteUrl,
+        })
+
+        const targetDir =
+          current.slug === 'index' ? join(distRoot, locale) : join(distRoot, locale, current.slug)
+        mkdirSync(targetDir, { recursive: true })
+        writeFileSync(join(targetDir, 'index.html'), pageHtml, 'utf8')
+        pageCount += 1
+
+        searchIndex.push({
+          locale,
+          url: current.url,
+          title: h1Title,
+          section: current.sectionTitle,
+          headings: headings.map((h) => h.text),
+          excerpt,
+          body: extractSearchBody(rawMarkdown),
+        })
+
+        sitemapEntries.push({
+          loc: `${siteUrl}${current.url}`,
+          en: `${siteUrl}${slugToUrl('en', current.slug)}`,
+          zh: `${siteUrl}${slugToUrl('zh-CN', current.slug)}`,
+        })
+      }
+    }
+
+    // Gateway index.html, 404.html, search-index.json, sitemap.xml, robots.txt
+    writeFileSync(join(distRoot, 'index.html'), renderGatewayHtml(siteUrl), 'utf8')
+    writeFileSync(join(distRoot, '404.html'), renderNotFoundHtml(), 'utf8')
+    writeFileSync(join(distRoot, 'search-index.json'), JSON.stringify(searchIndex), 'utf8')
+
+    const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${sitemapEntries
+  .map(
+    (entry) => `  <url>
+    <loc>${escapeHtml(entry.loc)}</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="${escapeHtml(entry.en)}" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="${escapeHtml(entry.zh)}" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(entry.en)}" />
+  </url>`,
+  )
+  .join('\n')}
+</urlset>
+`
+    writeFileSync(join(distRoot, 'sitemap.xml'), sitemapXml, 'utf8')
+    writeFileSync(
+      join(distRoot, 'robots.txt'),
+      `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+      'utf8',
+    )
+
+    return {
+      pageCount,
+      searchEntries: searchIndex.length,
+      sitemapCount: sitemapEntries.length,
+      outDir: distRoot,
+    }
+  } finally {
+    highlighter.dispose()
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const start = performance.now()
+  const stats = await buildDocs()
+  const ms = Math.round(performance.now() - start)
+  console.log(
+    `[maskrail-docs] Built ${stats.pageCount} pages + gateway + 404 + search index (${stats.searchEntries} entries) in ${ms}ms -> ${stats.outDir}`,
+  )
+}

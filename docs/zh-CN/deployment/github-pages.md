@@ -9,22 +9,22 @@ GitHub Pages 是 MaskRail Studio 默认的公开托管目标。同一个静态�
 3. 将 **Build and deployment** source 设置为 **GitHub Actions**。
 4. 推送到 `main`，或手动运行 `Deploy Pages` workflow。
 
-## Workflow 做了什么
+## 部署工作流说明
 
-仓库包含 `.github/workflows/pages.yml`。
+仓库内置 `.github/workflows/pages.yml`。
 
-每次部署时，workflow 会：
+每次触发部署时，工作流依次执行以下步骤：
 
-- 使用 pnpm 安装依赖并安装 Playwright Chromium；
-- 运行 `pnpm test:e2e` 与 `pnpm test:e2e:base` 浏览器回归测试；
-- 将 `VITE_BASE_PATH` 设置为仓库名，以适配项目型 Pages URL；
-- 将 `VITE_MASKRAIL_GITHUB_URL` 设置为当前仓库；
-- 运行 `pnpm check`（类型检查、单元测试、构建 Vite 应用并生成带版本预缓存清单的 `sw.js`）；
-- 将 `index.html` 复制为 `404.html`，作为客户端路由 fallback；
-- 上传 `apps/studio/dist/` 作为 Pages artifact；
-- 使用官方 GitHub Pages action 部署 artifact。
+- 使用 pnpm 安装依赖并准备 Playwright Chromium 环境；
+- 运行 `pnpm test:e2e` 与 `pnpm test:e2e:base` 浏览器端到端回归测试；
+- 按仓库名自动设置 `VITE_BASE_PATH`，适配项目型 GitHub Pages 路径；
+- 将 `VITE_MASKRAIL_GITHUB_URL` 指向当前仓库；
+- 运行 `pnpm check`（涵盖类型检查、单元测试、文档站发布门禁校验、Studio 构建与带版本预缓存清单的 `sw.js` 生成，以及文档站静态构建）；
+- 将 `index.html` 复制为 `404.html`，提供客户端路由回退支持；
+- 上传 `apps/studio/dist/` 作为 Pages 构建产物；
+- 调用官方 GitHub Pages Action 完成发布。
 
-## 项目站点 URL
+## 项目型站点路径配置
 
 对于如下项目站点：
 

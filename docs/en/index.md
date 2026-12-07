@@ -24,7 +24,7 @@ Start here when you want to understand how MaskRail works, how to run it, or how
 - [Rule authoring](./development/rule-authoring.md)
 - [Rule coverage](./development/rule-coverage.md)
 
-## Legal and Policy
+## Policy & License
 
 - [Privacy](./legal/privacy.md)
 - [Security](./legal/security.md)

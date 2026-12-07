@@ -1,0 +1,15 @@
+{
+  "name": "@maskrail/docs",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node src/dev.mjs",
+    "build": "node src/build.mjs",
+    "test": "node --test src/docs.test.mjs"
+  },
+  "dependencies": {
+    "marked": "^18.4.0",
+    "shiki": "^4.6.1"
+  }
+}

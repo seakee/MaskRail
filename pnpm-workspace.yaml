@@ -1,3 +1,12 @@
 packages:
   - apps/*
   - packages/*
+minimumReleaseAgeExclude:
+  - '@shikijs/core@4.6.1'
+  - '@shikijs/engine-javascript@4.6.1'
+  - '@shikijs/engine-oniguruma@4.6.1'
+  - '@shikijs/langs@4.6.1'
+  - '@shikijs/primitive@4.6.1'
+  - '@shikijs/themes@4.6.1'
+  - '@shikijs/types@4.6.1'
+  - shiki@4.6.1

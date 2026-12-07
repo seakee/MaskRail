@@ -1,82 +1,52 @@
 # Rule Coverage
 
-Use this page to review current built-in detection coverage, known limits, and planned rule work.
+This document describes built-in detection coverage, conservative design boundaries, known false-positive risks, and planned rule work.
 
-## Coverage summary
+## Built-in rule packs overview
 
-Current built-in rule packs:
+MaskRail currently ships with **13 built-in rule packs**:
 
-- `general`: headers, Bearer tokens, JWTs, cookies, private keys, SSH public keys, generic API keys, structured secret fields, emails, IPs, paths, URLs with query strings, account IDs, domains, timestamps, versions.
-- `ai-api`: OpenAI, Anthropic / Claude, Gemini, OpenRouter.
-- `ai-tools`: Claude Code, Codex, MCP server tokens, AI tool session IDs, MCP env secrets.
-- `github`: GitHub PAT and fine-grained token formats.
-- `cloud`: AWS access keys, AWS secret/session tokens, Azure Storage connection strings, Google service account private key/client email, S3 URLs, Cloudflare API token/key assignments.
-- `payments`: Stripe secret, restricted, and publishable keys, plus Luhn-valid payment card numbers.
+- `general`: HTTP auth headers, Bearer tokens, JWTs, cookies, PEM private keys, SSH public keys, generic API keys, structured secret fields, emails, IPv4 addresses, local file paths, URLs with query strings, account IDs, domains, timestamps, and versions.
+- `ai-api`: OpenAI, Anthropic / Claude, Gemini, and OpenRouter API keys.
+- `ai-tools`: Claude Code, Codex, MCP server tokens, AI tool session IDs, and MCP env secrets.
+- `github`: GitHub personal access tokens (PAT), fine-grained tokens, and OAuth token formats.
+- `cloud`: AWS access keys and secret/session tokens, Azure Storage connection strings, Google service account private keys and emails, S3 URLs, and Cloudflare API token/key assignments.
+- `payments`: Stripe secret, restricted, and publishable keys, plus Luhn-valid payment card numbers (preserving the last four digits).
 - `docker`: database URLs and Redis URLs.
-- `kubernetes`: Kubernetes Secret manifests, selected Secret data fields, kubeconfig key data and tokens.
-- `nginx`: sensitive request-target query strings and `X-Forwarded-For` headers.
-- `env`: `.env` secret lines and `.npmrc` auth tokens.
-- `web`: OAuth client secrets, session IDs, access/refresh token assignments, OAuth callback URLs, Sentry DSNs and auth tokens.
-- `webhook`: generic webhooks, Slack webhooks, Discord webhooks, Telegram bot tokens, Slack tokens, Feishu/Lark webhooks, WeCom webhooks.
-- `china`: mainland China phone numbers and resident ID card numbers.
+- `kubernetes`: Kubernetes Secret manifests, selected Secret data fields, and kubeconfig private key data and tokens.
+- `nginx`: request-target query strings with sensitive parameter names and `X-Forwarded-For` headers.
+- `env`: `.env` secret lines and `.npmrc` registry auth tokens.
+- `web`: OAuth client secrets, session IDs, access/refresh token assignments, OAuth callback URLs, Sentry DSNs, and auth tokens.
+- `webhook`: generic webhooks, Slack, Discord, Feishu/Lark, and WeCom webhooks, plus Slack and Telegram bot tokens.
+- `china`: mainland China mobile phone numbers and resident ID card numbers.
 
-## Implemented P0 requirements
+## Core sensitive types and rule mapping
 
-- API Key: covered by provider-specific AI rules and generic assignment rules.
-- Bearer Token: covered by `bearer-token` and `authorization-header`.
-- JWT: covered by `jwt`.
-- Cookie: covered by `cookie-header`.
-- Authorization Header: covered by `authorization-header` and `basic-auth-header`.
-- Email: covered by `email`.
-- IP and private IP: covered by `ipv4` and `private-ipv4`.
-- URL with query string / private URL: covered by `url-with-query` and OAuth callback URL.
-- File Path: covered for common macOS, Linux, and Windows user paths.
-- Database URL / Redis URL: covered by `docker`.
-- Webhook URL: covered by generic and provider-specific webhook rules.
-- GitHub Token: covered by `github-token`.
-- OpenAI / Anthropic / Gemini / OpenRouter keys: covered by `ai-api`.
-- Telegram / Feishu / Lark / WeCom: covered by `webhook`.
-- `.env` secret lines: covered by `env-secret-line`.
-- Private Key: covered by PEM private key block and Google service account private key field.
+- **API keys and provider credentials**: covered by provider-specific packs (`ai-api`, `cloud`, `payments`, `github`) and generic assignment rules in `general`.
+- **Auth headers and session tokens**: covered by `authorization-header`, `basic-auth-header`, `bearer-token`, `jwt`, `cookie-header`, and non-header access/refresh token assignment rules.
+- **Private keys and infrastructure configs**: covered by PEM private key blocks, Google service account key fields, `kubernetes` Secret manifests and kubeconfig credentials, `.env` secret lines, and `.npmrc` auth tokens.
+- **Database URLs and webhooks**: covered by the `docker` and `webhook` packs.
+- **Network and host context**: covered by `ipv4`, `private-ipv4`, `url-with-query`, OAuth callback URLs, Nginx sensitive query parameters, and common macOS, Linux, and Windows user file paths.
+- **Identity and payment fields**: covered by `email`, `china` (mainland China mobile numbers and resident IDs), and Luhn-validated `payment-card-number`.
 
-## Recent coverage additions
+## Conservative choices and boundaries
 
-- AWS Access Key ID, AWS Secret Access Key, AWS Session Token.
-- Azure Storage connection strings.
-- Google service account private keys and service account emails.
-- Cloudflare API token/key assignments.
-- S3 URLs.
-- Stripe secret, restricted, and publishable keys.
-- Luhn-valid payment card numbers with last-four preservation.
-- Slack tokens and Slack incoming webhooks.
-- Discord webhooks.
-- Sentry DSNs and auth tokens.
-- `.npmrc` registry auth tokens.
-- Kubernetes Secret manifests, selected Secret data fields, and kubeconfig tokens/key data.
-- Nginx request query strings with sensitive parameter names.
-- Claude Code / Codex / MCP-style session and server tokens.
-- China resident ID card numbers.
-- Basic Authorization headers.
-- Access token and refresh token assignments outside HTTP headers.
-
-## Partial coverage and conservative choices
-
-- Nginx logs: request query strings and forwarded IP headers are covered; status codes, user agents, and referers remain generic metadata only.
-- Claude Code / Codex / MCP logs: common tokens and session IDs are covered; tool-specific future formats may still need new rules.
-- Chinese addresses and names: intentionally not implemented because broad regexes would cause high false positives in normal text.
-- Visual redaction and OCR-based detection are currently out of scope.
+- **Nginx access logs**: covers sensitive request query strings and forwarded IP headers; status codes, user agents, and referers remain generic metadata.
+- **AI coding tool logs**: covers common tokens and session IDs for Claude Code, Codex, and MCP; emerging tool-specific formats will be added incrementally.
+- **Chinese personal names and street addresses**: intentionally excluded because broad regexes create excessive false positives in normal text.
+- **Non-text redaction**: visual masking and OCR-based detection are outside the scope of the text rule engine.
 
 ## Known false-positive risks
 
-- `domain`, `timestamp`, and `version` are low-risk metadata rules and may match diagnostic text.
-- `structured-secret-field` depends on sensitive field names and minimum length, but can still match fake values in examples.
-- `kubernetes-secret-kind` redacts whole Secret manifest blocks by design; this preserves safety over diagnostic detail.
-- `url-with-query` treats all query strings as medium risk, because tokens are often embedded in query parameters.
-- `payment-card-number` uses Luhn validation, but users should still review finance-adjacent logs before publishing.
+- `domain`, `timestamp`, and `version` are low-risk metadata rules that frequently match normal diagnostic text.
+- `structured-secret-field` relies on sensitive field names and minimum length constraints, but may still match synthetic placeholder values in documentation or tests.
+- `kubernetes-secret-kind` redacts entire Secret manifest blocks by design, prioritizing safety over preserving manifest details.
+- `url-with-query` treats query strings as medium risk because credentials are often embedded in URL parameters.
+- `payment-card-number` applies Luhn validation to reduce false positives, but users should still review finance-adjacent logs before sharing.
 
-## Next rule work
+## Planned rule work
 
-- Add more provider-specific fixtures for Claude Code, Codex, and MCP server configs.
-- Add dedicated rules for Nginx referer and user-agent fields only if false-positive risk is acceptable.
-- Add optional Web Worker scanning for very large logs.
-- Add per-rule fixtures to make community rule contributions easier to review.
+- Expand provider-specific test fixtures for Claude Code, Codex, and MCP server configs.
+- Evaluate dedicated rules for Nginx `Referer` and `User-Agent` fields where false-positive risk remains acceptable.
+- Add optional Web Worker background scanning for very large log files.
+- Standardize per-rule fixture sets to streamline community rule contributions and reviews.

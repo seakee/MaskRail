@@ -1,4 +1,4 @@
-# 自部署 MaskRail
+# 自部署指南
 
 MaskRail 以静态浏览器应用的形式发布。构建完成后，可以部署到 GitHub Pages、Cloudflare Pages、Vercel、Netlify、内部静态托管服务，或任意简单 Web 服务器。
 
@@ -33,6 +33,12 @@ pnpm build
 
 静态输出写入 `apps/studio/dist/`。
 
+如需单独构建中英双语开源文档站（写入 `apps/docs/dist/`）：
+
+```bash
+pnpm build:docs
+```
+
 如果部署在子路径，构建前设置 Vite base path：
 
 ```bash
@@ -51,6 +57,12 @@ Cloudflare Pages：
 
 - Build command: `pnpm build`
 - Output directory: `apps/studio/dist`
+
+Cloudflare Workers Static Assets（开源文档站 `apps/docs`）：
+
+- Build command: `pnpm build:docs`
+- Deploy command: `npx wrangler deploy --config apps/docs/wrangler.jsonc`
+- Static assets directory: `apps/docs/dist`
 
 Vercel：
 

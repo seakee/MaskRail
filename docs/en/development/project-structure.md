@@ -1,18 +1,19 @@
 # Project Structure
 
-MaskRail is a pnpm workspace with one browser app and several local-first packages.
+MaskRail is a pnpm workspace with two static web apps (Studio and Docs) and several local-first packages.
 
 For product behavior and user-facing capability boundaries, see [Capabilities](../product/capabilities.md). This page covers the code layout and dependency flow.
 
 ## Workspace layout
 
 - `apps/studio`: Vite React app for browser-local log and rule workflows.
+- `apps/docs`: standalone static documentation site builder that reads directly from `docs/` to produce the bilingual docs site (`doc.maskrail.com`).
 - `packages/core`: pure TypeScript scan, risk, mask, and redact engine.
 - `packages/rules`: built-in rule packs and rule-specific replacements.
 - `packages/local-files`: local text-file adapter shared by CLI and MCP.
 - `packages/cli`: command-line entrypoint for local file scanning and redaction.
 - `packages/mcp`: JSON-RPC MCP-style local file tools for agents.
-- `docs`: repository documentation that also backs Studio documentation topics.
+- `docs`: single source of truth for bilingual Markdown documentation, rendered both on GitHub and by `apps/docs`.
 - `scripts`: build helper scripts, such as `generate-service-worker.mjs` for the versioned precache manifest.
 - `tests/e2e`: Playwright end-to-end and GitHub Pages base-path regression tests.
 - `skills/codex`: local-first redaction workflow skill for coding agents.
@@ -23,6 +24,7 @@ Dependencies should flow in one direction:
 
 ```txt
 apps/studio -> packages/core, packages/rules
+apps/docs -> docs/
 packages/rules -> packages/core
 packages/local-files -> packages/core, packages/rules
 packages/cli -> packages/local-files
@@ -52,6 +54,8 @@ pnpm dev
 pnpm lint
 pnpm test
 pnpm build
+pnpm dev:docs
+pnpm build:docs
 pnpm check
 pnpm test:e2e
 pnpm test:e2e:base

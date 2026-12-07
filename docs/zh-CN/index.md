@@ -15,18 +15,18 @@
 
 ## 部署
 
-- [自部署](./deployment/self-hosting.md)
+- [自部署指南](./deployment/self-hosting.md)
 - [GitHub Pages 部署](./deployment/github-pages.md)
 
 ## 开发
 
 - [项目结构](./development/project-structure.md)
-- [规则编写](./development/rule-authoring.md)
 - [规则覆盖](./development/rule-coverage.md)
+- [规则编写](./development/rule-authoring.md)
 
-## 法务与政策
+## 政策与许可
 
-- [隐私](./legal/privacy.md)
-- [安全](./legal/security.md)
-- [商标](./legal/trademark.md)
-- [许可证](./legal/license.md)
+- [隐私政策](./legal/privacy.md)
+- [安全政策](./legal/security.md)
+- [商标规范](./legal/trademark.md)
+- [开源许可证](./legal/license.md)

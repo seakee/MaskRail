@@ -1,6 +1,6 @@
 # How Local Processing Works
 
-MaskRail has local-first browser and file-path tools. Each one is designed to keep raw content close to the user.
+MaskRail provides local-first browser and file-path tools designed to keep raw sensitive content strictly within the user's local environment.
 
 ## Text
 
@@ -12,7 +12,7 @@ CLI and MCP use the same engine, but operate on local file paths and return summ
 
 MaskRail does not send logs, text file contents, or generated redaction output to a server.
 
-Static assets and the service worker may load from the same deployment origin.
+Static assets and the service worker load only from the same deployment origin.
 
 ## Offline Cache
 

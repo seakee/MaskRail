@@ -1,6 +1,6 @@
 # MaskRail Documentation
 
-MaskRail documentation is organized by language so the content can later be published as a standalone GitHub Pages site without changing the URL shape again.
+MaskRail documentation is organized by language and built directly from this directory into the standalone docs site ([doc.maskrail.com](https://doc.maskrail.com)) without changing URL shapes.
 
 ## Choose a Language
 
@@ -22,4 +22,4 @@ docs/{locale}/
 
 Shared images and reusable assets belong in `docs/assets/`.
 
-The GitHub Pages workflow still deploys MaskRail Studio from `apps/studio/dist/`. This locale-aware docs tree can be published as a dedicated docs site later without moving pages again.
+The GitHub Pages workflow deploys MaskRail Studio from `apps/studio/dist/`, while `apps/docs` builds this locale-aware docs tree into `apps/docs/dist/` for `doc.maskrail.com`.

@@ -1,6 +1,6 @@
 # MaskRail CLI
 
-MaskRail CLI 是面向 Agent 和 shell 工作流的本地文件接口。适合处理已经落在本地的 UTF-8 文本文件，并在不打开 Studio 的情况下得到 JSON 摘要或脱敏输出。
+MaskRail CLI 是面向命令行脚本与 AI 编程工作流的本地文件脱敏工具，适用于直接处理本地已有的 UTF-8 文本文件，在无需打开浏览器的情况下生成 JSON 摘要或脱敏副本。
 
 ## 命令
 
@@ -13,7 +13,7 @@ pnpm cli -- redact --in ./server.log --out ./server.sanitized.log --overwrite
 pnpm cli -- rule-packs
 ```
 
-以 package binary 安装后，命令形态是：
+以命令行包安装后，可执行命令如下：
 
 ```bash
 maskrail scan --in ./server.log

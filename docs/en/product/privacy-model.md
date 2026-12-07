@@ -17,11 +17,10 @@ Browser extensions may still read page content, and enhanced spell checking can 
 
 CLI and MCP outputs may include:
 
-- input and output paths
+- input and sanitized output file paths
 - finding counts
 - risk counts
 - rule summaries
-- sanitized output paths
 
 They must not include:
 

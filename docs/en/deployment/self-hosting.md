@@ -33,6 +33,12 @@ pnpm build
 
 The static output is written to `apps/studio/dist/`.
 
+To build the standalone bilingual documentation site (written to `apps/docs/dist/`):
+
+```bash
+pnpm build:docs
+```
+
 For subpath deployments, set the Vite base path before building:
 
 ```bash
@@ -51,6 +57,12 @@ Cloudflare Pages:
 
 - Build command: `pnpm build`
 - Output directory: `apps/studio/dist`
+
+Cloudflare Workers Static Assets (documentation site `apps/docs`):
+
+- Build command: `pnpm build:docs`
+- Deploy command: `npx wrangler deploy --config apps/docs/wrangler.jsonc`
+- Static assets directory: `apps/docs/dist`
 
 Vercel:
 
