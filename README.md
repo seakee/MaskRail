@@ -20,10 +20,10 @@ See the [capability map](docs/en/product/capabilities.md) and [rule coverage](do
 
 ## Documentation
 
-The browser app includes a documentation section at `/docs`. Markdown documentation is also organized for future standalone docs hosting:
+Full bilingual documentation is live at **[doc.maskrail.com](https://doc.maskrail.com)** (built directly from `docs/` via `apps/docs`), and the browser Studio also includes an in-app `/docs` view:
 
-- [English docs](docs/en/)
-- [简体中文文档](docs/zh-CN/)
+- [Online Docs — English](https://doc.maskrail.com/en/) ([Markdown source](docs/en/))
+- [在线文档 — 简体中文](https://doc.maskrail.com/zh-CN/) ([Markdown 源文件](docs/zh-CN/))
 
 Key guides:
 
@@ -36,9 +36,10 @@ Key guides:
 
 ## Project Layout
 
-MaskRail is a monorepo with three main surfaces:
+MaskRail is a monorepo with the following surfaces:
 
 - `apps/studio`: the browser workspace for log sanitizing and rule testing.
+- `apps/docs`: the standalone static bilingual documentation site (`doc.maskrail.com`).
 - `packages/cli` and `packages/mcp`: local file-path tools for shell, CI, and local automation.
 
 Shared packages:

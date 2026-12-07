@@ -18,10 +18,10 @@ MaskRail 是一个本地优先的文本脱敏工作台，面向需要分享日�
 
 ## 文档
 
-浏览器应用内置 `/docs` 文档区。Markdown 文档也已经按语言整理，方便后续单独托管文档站：
+完整中英双语文档站已上线：**[doc.maskrail.com](https://doc.maskrail.com)**（由 `apps/docs` 直接从 `docs/` 源文件构建），浏览器应用 Studio 内也保留了 `/docs` 阅读区：
 
-- [English docs](docs/en/)
-- [简体中文文档](docs/zh-CN/)
+- [在线文档 — 简体中文](https://doc.maskrail.com/zh-CN/)（[Markdown 源文件](docs/zh-CN/)）
+- [Online Docs — English](https://doc.maskrail.com/en/)（[Markdown source](docs/en/)）
 
 常用入口：
 
@@ -34,9 +34,10 @@ MaskRail 是一个本地优先的文本脱敏工作台，面向需要分享日�
 
 ## 项目结构
 
-MaskRail 是一个 monorepo，包含三个主要使用界面：
+MaskRail 是一个 monorepo，包含以下主要应用与工具入口：
 
 - `apps/studio`：浏览器工作台，用于日志脱敏和规则测试。
+- `apps/docs`：独立双语静态文档站构建器（`doc.maskrail.com`）。
 - `packages/cli` 和 `packages/mcp`：面向 shell、CI 和本地自动化流程的文件路径工具。
 
 共享包：
