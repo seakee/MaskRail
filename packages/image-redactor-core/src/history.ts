@@ -1,4 +1,4 @@
-import type { HistoryState } from './types'
+import type { HistoryState } from './types.js'
 
 export const DEFAULT_HISTORY_LIMIT = 100
 

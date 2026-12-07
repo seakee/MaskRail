@@ -1,4 +1,4 @@
-import type { ClientRectLike, IntRect, Point, Rect, Size } from './types'
+import type { ClientRectLike, IntRect, Point, Rect, Size } from './types.js'
 
 /**
  * Normalizes a drag gesture from any direction (including right-to-left or

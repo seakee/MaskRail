@@ -1,5 +1,5 @@
-import { clipRectToCanvas } from './geometry'
-import type { ImageDataLike, IntRect, RedactionRegion, RgbaColor } from './types'
+import { clipRectToCanvas } from './geometry.js'
+import type { ImageDataLike, IntRect, RedactionRegion, RgbaColor } from './types.js'
 
 export const DEFAULT_SOLID_COLOR: RgbaColor = { r: 9, g: 9, b: 11, a: 255 }
 export const DEFAULT_MOSAIC_BLOCK_SIZE = 14

@@ -1,11 +1,11 @@
-import { applyRedactionsToImageData } from './pixels'
+import { applyRedactionsToImageData } from './pixels.js'
 import {
   LocalImageError,
   type ExportFormat,
   type ExportImageOptions,
   type ImageValidationLimits,
   type RedactionRegion,
-} from './types'
+} from './types.js'
 
 export const DEFAULT_IMAGE_LIMITS: ImageValidationLimits = {
   maxBytes: 25 * 1024 * 1024, // 25 MiB

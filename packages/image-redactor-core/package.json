@@ -1,6 +1,6 @@
 {
   "name": "@maskrail/image-redactor-core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local-first, zero-dependency pixel and canvas image redaction engine for MaskRail.",
   "license": "AGPL-3.0-only",
   "type": "module",

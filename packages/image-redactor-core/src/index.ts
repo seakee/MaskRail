@@ -14,11 +14,11 @@ export type {
   RedactionRegion,
   RgbaColor,
   Size,
-} from './types'
+} from './types.js'
 
-export { LocalImageError } from './types'
+export { LocalImageError } from './types.js'
 
-export { clipRectToCanvas, isMeaningfulRect, mapClientPointToCanvas, normalizeRect } from './geometry'
+export { clipRectToCanvas, isMeaningfulRect, mapClientPointToCanvas, normalizeRect } from './geometry.js'
 
 export {
   DEFAULT_BLUR_RADIUS,
@@ -29,7 +29,7 @@ export {
   applyRedactionsToImageData,
   applySolidRect,
   cloneImageDataLike,
-} from './pixels'
+} from './pixels.js'
 
 export {
   DEFAULT_HISTORY_LIMIT,
@@ -40,7 +40,7 @@ export {
   redoHistory,
   resetHistory,
   undoHistory,
-} from './history'
+} from './history.js'
 
 export {
   DEFAULT_IMAGE_LIMITS,
@@ -52,4 +52,4 @@ export {
   validateLocalImageFile,
   type CanvasImageSourceLike,
   type FileLike,
-} from './canvas'
+} from './canvas.js'
