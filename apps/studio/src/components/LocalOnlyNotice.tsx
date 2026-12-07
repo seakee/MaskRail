@@ -6,7 +6,10 @@ export function LocalOnlyNotice({ children }: { children?: ReactNode }) {
 
   return (
     <aside className="notice local-only">
-      <strong>{t('common.localProcessingLabel')}</strong> {children ?? t('common.localProcessingDefault')}
+      <span className="local-dot" aria-hidden="true" />
+      <span>
+        <strong>{t('common.localProcessingLabel')}</strong> {children ?? t('common.localProcessingDefault')}
+      </span>
     </aside>
   )
 }

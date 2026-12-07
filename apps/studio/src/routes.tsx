@@ -3,6 +3,9 @@ import type { MessageKey } from './i18n'
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })))
 const LogSanitizerPage = lazy(() => import('./pages/LogSanitizerPage').then((module) => ({ default: module.LogSanitizerPage })))
+const ImageRedactorPage = lazy(() =>
+  import('./pages/ImageRedactorPage').then((module) => ({ default: module.ImageRedactorPage })),
+)
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((module) => ({ default: module.PrivacyPage })))
 const SecurityPage = lazy(() => import('./pages/SecurityPage').then((module) => ({ default: module.SecurityPage })))
 const SelfHostingPage = lazy(() => import('./pages/SelfHostingPage').then((module) => ({ default: module.SelfHostingPage })))
@@ -44,6 +47,13 @@ export const routes: RouteDefinition[] = [
     titleKey: 'seo.log.title',
     descriptionKey: 'seo.log.description',
     component: LogSanitizerPage,
+  },
+  {
+    path: '/image-redactor',
+    labelKey: 'nav.image',
+    titleKey: 'seo.image.title',
+    descriptionKey: 'seo.image.description',
+    component: ImageRedactorPage,
   },
   {
     path: '/rules',

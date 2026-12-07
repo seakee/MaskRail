@@ -1,7 +1,7 @@
 {
   "name": "@maskrail/studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@maskrail/core": "workspace:*",
+    "@maskrail/image-redactor-core": "workspace:*",
     "@maskrail/rules": "workspace:*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

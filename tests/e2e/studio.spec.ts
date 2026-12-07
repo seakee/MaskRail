@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 const routes = [
-  ['/', '分享前先处理日志和开发者文本。'],
+  ['/', '分享前先在本地脱敏日志与截图。'],
   ['/log-sanitizer', '发布前扫描日志并脱敏密钥。'],
   ['/rules', '在本地测试规则包。'],
   ['/docs', 'MaskRail 文档'],
@@ -14,6 +14,7 @@ const routes = [
   ['/security', '本地优先的安全模型，并明确边界。'],
   ['/self-hosting', '将 MaskRail 部署为静态浏览器应用。'],
   ['/how-local-processing-works', '浏览器本地处理如何工作。'],
+  ['/image-redactor', '导出前在浏览器本地手动打码图片。'],
 ] as const
 
 for (const viewport of [
@@ -54,8 +55,9 @@ test('desktop and tablet headers stay on one row without clipped navigation', as
 
     await expect(page.locator('.menu-toggle'), viewport.name).toBeHidden()
     const primaryNav = page.getByRole('navigation', { name: '主导航' })
-    await expect(primaryNav.getByRole('link', { name: '首页' }), viewport.name).toBeVisible()
-    await expect(primaryNav.getByRole('link', { name: '工具' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: '日志脱敏' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: '图片打码' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: '规则测试器' }), viewport.name).toBeVisible()
     await expect(primaryNav.getByRole('link', { name: '文档' }), viewport.name).toBeVisible()
     await expect(primaryNav.getByRole('link', { name: '隐私' }), viewport.name).toBeVisible()
 
@@ -129,14 +131,14 @@ test('mobile navigation is collapsed, accessible, and routes correctly', async (
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await menu.click()
   await expect(menu).toHaveAttribute('aria-expanded', 'true')
-  await page.getByRole('link', { name: '工具' }).click()
+  await page.locator('.site-nav a').filter({ hasText: '日志脱敏' }).click()
   await expect(page.getByRole('heading', { level: 1, name: routes[1][1] })).toBeVisible()
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.locator('.site-nav a').filter({ hasText: '工具' })).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.site-nav a').filter({ hasText: '日志脱敏' })).toHaveAttribute('aria-current', 'page')
 
   await page.goto('/rules?lang=zh-CN')
-  await expect(page.locator('.site-nav a').filter({ hasText: '工具' })).not.toHaveAttribute('aria-current', 'page')
-
+  await expect(page.locator('.site-nav a').filter({ hasText: '日志脱敏' })).not.toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.site-nav a').filter({ hasText: '规则测试器' })).toHaveAttribute('aria-current', 'page')
   await page.goto('/docs/cli?lang=zh-CN')
   await expect(page.locator('.site-nav a').filter({ hasText: '文档' })).not.toHaveAttribute('aria-current', 'page')
 })
@@ -163,10 +165,8 @@ test('local file import, redaction, privacy attributes, and clear confirmation w
   await expect(input).toContainText('S3 Secret Key')
   await expect(input).toHaveAttribute('spellcheck', 'false')
   await expect(output).toHaveAttribute('spellcheck', 'false')
-  await page.getByRole('button', { name: /一键脱敏/ }).click()
   await expect(output).not.toContainText(secret)
   await expect(output).toContainText('[REDACTED_AWS_SECRET_ACCESS_KEY_1]')
-
   await page.getByRole('button', { name: '清空' }).click()
   await expect(input).not.toHaveValue('')
   await page.getByRole('button', { name: '确认清空' }).click()
@@ -281,9 +281,70 @@ test('a fresh production load works offline before visiting lazy routes', async 
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { level: 1, name: routes[0][1] })).toBeVisible()
     await page.getByRole('button', { name: '菜单' }).click()
-    await page.getByRole('link', { name: '工具' }).click()
+    await page.locator('.site-nav a').filter({ hasText: '日志脱敏' }).click()
     await expect(page.getByRole('heading', { level: 1, name: routes[1][1] })).toBeVisible()
   } finally {
     await context.setOffline(false)
   }
+})
+
+test('image redactor supports local sample, manual drag boxes, undo/redo, export, and zero external requests', async ({
+  page,
+}) => {
+  const externalRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin !== 'http://127.0.0.1:4173' && url.protocol !== 'blob:' && url.protocol !== 'data:') {
+      externalRequests.push(request.url())
+    }
+  })
+
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/image-redactor?lang=zh-CN')
+  await expect(page.getByRole('heading', { level: 1, name: '导出前在浏览器本地手动打码图片。' })).toBeVisible()
+
+  await page.getByRole('button', { name: '载入示例' }).click()
+  const canvas = page.getByTestId('image-redactor-canvas')
+  await expect(canvas).toBeVisible()
+
+  const box = await canvas.boundingBox()
+  expect(box).not.toBeNull()
+  if (!box) return
+
+  // Draw a solid black box
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.45)
+  await page.mouse.up()
+  await expect(page.getByTestId('image-region-count')).toHaveText('1')
+
+  // Switch to mosaic and draw a second box
+  await page.getByRole('button', { name: '马赛克' }).click()
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.55)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.68)
+  await page.mouse.up()
+  await expect(page.getByTestId('image-region-count')).toHaveText('2')
+
+  // Undo then redo
+  await page.getByRole('button', { name: '撤销' }).click()
+  await expect(page.getByTestId('image-region-count')).toHaveText('1')
+  await page.getByRole('button', { name: '重做' }).click()
+  await expect(page.getByTestId('image-region-count')).toHaveText('2')
+
+  // Verify pixel inside the first black region is solid obsidian (#09090b)
+  const centerPixel = await canvas.evaluate((el: HTMLCanvasElement) => {
+    const ctx = el.getContext('2d')
+    if (!ctx) return null
+    const px = ctx.getImageData(Math.floor(el.width * 0.45), Math.floor(el.height * 0.37), 1, 1).data
+    return [px[0], px[1], px[2], px[3]]
+  })
+  expect(centerPixel).toEqual([9, 9, 11, 255])
+
+  // Export clean image locally
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '下载图片' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('sample-console.redacted.png')
+  expect(externalRequests).toEqual([])
 })

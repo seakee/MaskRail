@@ -24,9 +24,8 @@ test('GitHub Pages base path supports deep links, internal navigation, and offli
   try {
     await page.reload({ waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { level: 1, name: '从命令行脱敏本地文件' })).toBeVisible()
-    await page.getByRole('button', { name: '菜单' }).click()
-    await page.getByRole('link', { name: '首页' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: '分享前先处理日志和开发者文本。' })).toBeVisible()
+    await page.locator('header .brand').click()
+    await expect(page.getByRole('heading', { level: 1, name: '分享前先在本地脱敏日志与截图。' })).toBeVisible()
   } finally {
     await context.setOffline(false)
   }

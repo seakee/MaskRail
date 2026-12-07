@@ -9,20 +9,32 @@
     />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
-    <meta name="theme-color" content="#0f766e" />
+    <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1116" media="(prefers-color-scheme: dark)" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="MaskRail — Browser-local text redaction" />
+    <meta property="og:title" content="MaskRail — Browser-local text & image redaction" />
     <meta
       property="og:description"
-      content="Open-source text redaction tools that run locally in your browser. No upload. No account."
+      content="Open-source text and image redaction tools that run locally in your browser. No upload. No account."
     />
     <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="MaskRail — Browser-local text redaction" />
+    <meta name="twitter:title" content="MaskRail — Browser-local text & image redaction" />
     <meta
       name="twitter:description"
-      content="Open-source text redaction tools that run locally in your browser. No upload. No account."
+      content="Open-source text and image redaction tools that run locally in your browser. No upload. No account."
     />
-    <title>MaskRail — Browser-only redaction tools</title>
+    <title>MaskRail — Browser-local redaction tools</title>
+    <script>
+      (() => {
+        try {
+          const saved = window.localStorage.getItem('maskrail-studio-theme')
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved : prefersDark ? 'dark' : 'light'
+        } catch {
+          document.documentElement.dataset.theme = 'light'
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@maskrail/core': new URL('../../packages/core/src/index.ts', import.meta.url).pathname,
+      '@maskrail/image-redactor-core': new URL('../../packages/image-redactor-core/src/index.ts', import.meta.url).pathname,
       '@maskrail/rules': new URL('../../packages/rules/src/index.ts', import.meta.url).pathname,
     },
   },

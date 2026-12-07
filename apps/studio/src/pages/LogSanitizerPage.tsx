@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
+import { redactText, scanText, type Finding } from '@maskrail/core'
+import { getRulesFromPacks, rulePacks } from '@maskrail/rules'
 import { FindingList } from '../components/FindingList'
-import { LocalOnlyNotice } from '../components/LocalOnlyNotice'
 import { PageHeader } from '../components/PageHeader'
-import { useLogSanitizer } from '../features/log-sanitizer/useLogSanitizer'
 import { useI18n } from '../i18n'
-import { rulePacks } from '@maskrail/rules'
 import { copyToClipboard } from '../utils/clipboard'
 import { downloadText } from '../utils/download'
 import { LocalTextFileError, readLocalTextFile } from '../utils/localTextFile'
@@ -36,33 +35,53 @@ MIIBvgIBADANBgkqhkiG9w0BAQEFAASC...
 -----END PRIVATE KEY-----
 End of log.`
 
-function countByRisk(findings: ReturnType<typeof useLogSanitizer>['findings']) {
-  return findings.reduce(
-    (acc, finding) => {
-      acc[finding.risk] += 1
-      return acc
-    },
-    { high: 0, medium: 0, low: 0 },
-  )
-}
-
 function formatBytes(value: string) {
   return `${Math.max(0.1, value.length / 1024).toFixed(1)} KB`
 }
 
 export function LogSanitizerPage() {
   const { t } = useI18n()
-  const sanitizer = useLogSanitizer()
-  const [copied, setCopied] = useState(false)
+  const defaultPackIds = useMemo(() => rulePacks.filter((pack) => pack.defaultEnabled).map((pack) => pack.id), [])
+  const [input, setInput] = useState('')
+  const [enabledPackIds, setEnabledPackIds] = useState<string[]>(defaultPackIds)
+  const [disabledFindingIds, setDisabledFindingIds] = useState<Set<string>>(() => new Set())
+  const [rulesDrawerOpen, setRulesDrawerOpen] = useState(false)
   const [showEnabledOnly, setShowEnabledOnly] = useState(false)
-  const [scanMs, setScanMs] = useState(0)
+  const [copiedMode, setCopiedMode] = useState<'plain' | 'md' | null>(null)
   const [clearPending, setClearPending] = useState(false)
   const [fileStatus, setFileStatus] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const stats = useMemo(() => countByRisk(sanitizer.findings), [sanitizer.findings])
-  const enabledFindings = sanitizer.findings.filter((finding) => finding.enabled)
-  const visibleFindings = showEnabledOnly ? enabledFindings : sanitizer.findings
-  const categories = new Set(sanitizer.findings.map((finding) => finding.category)).size
+
+  const rules = useMemo(() => getRulesFromPacks(enabledPackIds), [enabledPackIds])
+
+  const { findings, output, scanMs } = useMemo(() => {
+    if (!input) {
+      return { findings: [] as Finding[], output: '', scanMs: 0 }
+    }
+    const start = performance.now()
+    const rawFindings = scanText(input, rules)
+    const merged = rawFindings.map((finding) =>
+      disabledFindingIds.has(finding.id) ? { ...finding, enabled: false } : finding,
+    )
+    const redacted = redactText(input, merged).output
+    const elapsed = Math.max(1, Math.round(performance.now() - start))
+    return { findings: merged, output: redacted, scanMs: elapsed }
+  }, [input, rules, disabledFindingIds])
+
+  const stats = useMemo(
+    () =>
+      findings.reduce(
+        (acc, finding) => {
+          acc[finding.risk] += 1
+          return acc
+        },
+        { high: 0, medium: 0, low: 0 },
+      ),
+    [findings],
+  )
+
+  const enabledFindings = useMemo(() => findings.filter((finding) => finding.enabled), [findings])
+  const visibleFindings = showEnabledOnly ? enabledFindings : findings
 
   useEffect(() => {
     if (!clearPending) {
@@ -72,46 +91,60 @@ export function LogSanitizerPage() {
     return () => window.clearTimeout(timeout)
   }, [clearPending])
 
-  function scanValue(value = sanitizer.input) {
-    const start = performance.now()
-    sanitizer.scan(value)
-    setScanMs(Math.max(1, Math.round(performance.now() - start)))
+  function handleToggleFinding(id: string, enabled: boolean) {
+    setDisabledFindingIds((current) => {
+      const next = new Set(current)
+      if (enabled) {
+        next.delete(id)
+      } else {
+        next.add(id)
+      }
+      return next
+    })
   }
 
-  function scan() {
-    scanValue()
+  function handleTogglePack(id: string, enabled: boolean) {
+    setEnabledPackIds((current) => (enabled ? [...new Set([...current, id])] : current.filter((item) => item !== id)))
+    setDisabledFindingIds(new Set())
   }
 
-  function redact() {
-    sanitizer.redact()
+  async function copyPlain() {
+    if (!output) {
+      return
+    }
+    await copyToClipboard(output)
+    setCopiedMode('plain')
+    window.setTimeout(() => setCopiedMode(null), 1500)
   }
 
   async function copyMarkdown() {
-    const value = sanitizer.output || sanitizer.redactForExport().output
-    await copyToClipboard(`\`\`\`txt\n${value}\n\`\`\``)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+    if (!output) {
+      return
+    }
+    await copyToClipboard(`\`\`\`txt\n${output}\n\`\`\``)
+    setCopiedMode('md')
+    window.setTimeout(() => setCopiedMode(null), 1500)
   }
 
   function loadSample() {
-    sanitizer.setInput(sampleLog)
-    scanValue(sampleLog)
+    setInput(sampleLog)
+    setDisabledFindingIds(new Set())
     setFileStatus(null)
     setClearPending(false)
   }
 
   async function importLocalFile(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget
-    const file = input.files?.[0]
-    input.value = ''
+    const target = event.currentTarget
+    const file = target.files?.[0]
+    target.value = ''
     if (!file) {
       return
     }
 
     try {
       const result = await readLocalTextFile(file)
-      sanitizer.setInput(result.text)
-      scanValue(result.text)
+      setInput(result.text)
+      setDisabledFindingIds(new Set())
       setFileStatus({ kind: 'success', message: t('log.fileLoaded', { name: result.name }) })
       setClearPending(false)
     } catch (error) {
@@ -129,117 +162,45 @@ export function LogSanitizerPage() {
   }
 
   function requestClear() {
-    if (!sanitizer.input && !sanitizer.output) {
-      sanitizer.clear()
+    if (!input) {
       return
     }
     if (!clearPending) {
       setClearPending(true)
       return
     }
-    sanitizer.clear()
+    setInput('')
+    setDisabledFindingIds(new Set())
     setClearPending(false)
     setFileStatus(null)
-    setScanMs(0)
   }
 
   return (
     <>
-      <PageHeader eyebrow={t('log.eyebrow')} title={t('log.title')} description={t('log.description')} />
-      <LocalOnlyNotice />
+      <PageHeader
+        compact
+        showLocalBadge
+        eyebrow={t('log.eyebrow')}
+        title={t('log.title')}
+        description={t('log.description')}
+      />
 
       <section className="panel flush">
         <div className="toolbar-row">
-          <strong>{t('log.rulePacks')}</strong>
-          <div className="pill-row">
-            {rulePacks.slice(0, 5).map((pack) => (
-              <label key={pack.id} className="toggle badge">
-                <input
-                  type="checkbox"
-                  checked={sanitizer.enabledPackIds.includes(pack.id)}
-                  onChange={(event) => sanitizer.togglePack(pack.id, event.currentTarget.checked)}
-                />
-                {pack.name}
-              </label>
-            ))}
-          </div>
-          <details className="rule-pack-box">
-            <summary className="button">{t('log.moreRulePacks')}</summary>
-            <div className="checkbox-grid">
-              {rulePacks.slice(5).map((pack) => (
-                <label key={pack.id} className="checkbox-card">
-                  <input
-                    type="checkbox"
-                    checked={sanitizer.enabledPackIds.includes(pack.id)}
-                    onChange={(event) => sanitizer.togglePack(pack.id, event.currentTarget.checked)}
-                  />
-                  <span>
-                    <strong>{pack.name}</strong>
-                    <small>{pack.description}</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </details>
-          <div className="button-row" style={{ marginLeft: 'auto' }}>
-            <button className="button" onClick={loadSample}>
+          <div className="button-row">
+            <button
+              type="button"
+              className="button compact"
+              aria-expanded={rulesDrawerOpen}
+              onClick={() => setRulesDrawerOpen((open) => !open)}
+            >
+              {t('log.rulePacks')} ({enabledPackIds.length}/{rulePacks.length})
+            </button>
+            <button type="button" className="button compact" onClick={loadSample}>
               {t('log.importSample')}
             </button>
-            <button className="button primary" onClick={scan} disabled={!sanitizer.input}>
-              🔍 {t('log.scan')}
-            </button>
-            <button className="button primary" onClick={redact} disabled={sanitizer.findings.length === 0}>
-              ✨ {t('log.oneClickRedact')}
-            </button>
-          </div>
-        </div>
-        <div className="toolbar-row" style={{ justifyContent: 'flex-end' }}>
-          <button className="button" onClick={copyMarkdown} disabled={!sanitizer.input}>
-            {copied ? t('common.copied') : t('common.copyMarkdown')}
-          </button>
-          <button
-            className="button"
-            onClick={() => downloadText(sanitizer.output || sanitizer.redactForExport().output, 'maskrail-redacted.txt')}
-            disabled={!sanitizer.input}
-          >
-            {t('log.downloadTxt')}
-          </button>
-          <button
-            className="button"
-            onClick={() =>
-              downloadText(
-                `\`\`\`txt\n${sanitizer.output || sanitizer.redactForExport().output}\n\`\`\``,
-                'maskrail-redacted.md',
-                'text/markdown;charset=utf-8',
-              )
-            }
-            disabled={!sanitizer.input}
-          >
-            {t('log.downloadMd')}
-          </button>
-          {clearPending ? (
-            <button className="button" onClick={() => setClearPending(false)}>
-              {t('log.cancelClear')}
-            </button>
-          ) : null}
-          <button className="button danger" onClick={requestClear}>
-            {clearPending ? t('log.confirmClear') : t('common.clear')}
-          </button>
-        </div>
-      </section>
-
-      {fileStatus ? (
-        <p className={`notice file-status ${fileStatus.kind}`} role={fileStatus.kind === 'error' ? 'alert' : 'status'}>
-          {fileStatus.message}
-        </p>
-      ) : null}
-
-      <section className="workspace three-column">
-        <div className="code-panel">
-          <div className="code-panel-header danger">
-            <span>{t('log.originalLogs')}</span>
-            <button className="link-button" onClick={() => fileInputRef.current?.click()}>
-              ⇧ {t('log.importFromFile')}
+            <button type="button" className="button compact" onClick={() => fileInputRef.current?.click()}>
+              {t('log.importFromFile')}
             </button>
             <input
               ref={fileInputRef}
@@ -250,105 +211,164 @@ export function LogSanitizerPage() {
               onChange={importLocalFile}
             />
           </div>
-          <textarea
-            className="text-input"
-            value={sanitizer.input}
-            onChange={(event) => {
-              sanitizer.setInput(event.currentTarget.value)
-              setFileStatus(null)
-              setClearPending(false)
-            }}
-            placeholder={t('log.placeholder')}
-            aria-label={t('log.originalLogs')}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            data-gramm="false"
-          />
-          <div className="code-panel-header">
-            <span>{t('log.lineCount', { count: sanitizer.input.split('\n').filter(Boolean).length })}</span>
-            <span>{formatBytes(sanitizer.input)}</span>
-          </div>
-        </div>
 
-        <div className="code-panel">
-          <div className="code-panel-header success">
-            <span>{t('log.redactedPreview')}</span>
-            <button className="link-button" onClick={() => void copyToClipboard(sanitizer.output)} disabled={!sanitizer.output}>
-              {t('log.copyPreview')}
+          <div className="button-row">
+            <button type="button" className="button compact primary" onClick={() => void copyPlain()} disabled={!output}>
+              {copiedMode === 'plain' ? t('common.copied') : t('log.copyPreview')}
+            </button>
+            <button type="button" className="button compact" onClick={() => void copyMarkdown()} disabled={!output}>
+              {copiedMode === 'md' ? t('common.copied') : t('common.copyMarkdown')}
+            </button>
+            <button
+              type="button"
+              className="button compact"
+              onClick={() => downloadText(output, 'maskrail-redacted.txt')}
+              disabled={!output}
+            >
+              {t('log.downloadTxt')}
+            </button>
+            <button
+              type="button"
+              className="button compact"
+              onClick={() =>
+                downloadText(`\`\`\`txt\n${output}\n\`\`\``, 'maskrail-redacted.md', 'text/markdown;charset=utf-8')
+              }
+              disabled={!output}
+            >
+              {t('log.downloadMd')}
+            </button>
+            {clearPending ? (
+              <button type="button" className="button compact" onClick={() => setClearPending(false)}>
+                {t('log.cancelClear')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={`button compact${clearPending ? ' danger' : ''}`}
+              disabled={!input}
+              onClick={requestClear}
+            >
+              {clearPending ? t('log.confirmClear') : t('common.clear')}
             </button>
           </div>
-          <textarea
-            className="text-input output"
-            value={sanitizer.output}
-            readOnly
-            placeholder={t('log.outputPlaceholder')}
-            aria-label={t('log.redactedPreview')}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            data-gramm="false"
-          />
-          <div className="code-panel-header">
-            <span>{t('log.lineCount', { count: sanitizer.output.split('\n').filter(Boolean).length })}</span>
-            <span>{formatBytes(sanitizer.output)}</span>
-          </div>
         </div>
 
-        <aside className="panel side-panel">
-          <div className="panel-heading">
-            <h2>{t('log.findingsTitle')} <small className="muted">{t('log.itemCount', { count: sanitizer.findings.length })}</small></h2>
-            <label className="toggle">
-              {t('log.enabledOnly')}
-              <span className="switch">
-                <input type="checkbox" checked={showEnabledOnly} onChange={(event) => setShowEnabledOnly(event.currentTarget.checked)} />
-                <span />
+        {rulesDrawerOpen ? (
+          <div className="rule-drawer">
+            <div className="rule-drawer-grid">
+              {rulePacks.map((pack) => {
+                const checked = enabledPackIds.includes(pack.id)
+                return (
+                  <label key={pack.id} className="rule-check-chip">
+                    <span className="rule-check-chip-label">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(event) => handleTogglePack(pack.id, event.currentTarget.checked)}
+                      />
+                      <span>{pack.name}</span>
+                    </span>
+                    <span className="muted">{pack.rules.length}</span>
+                  </label>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {fileStatus ? (
+          <div
+            className={`status-banner ${fileStatus.kind}`}
+            role={fileStatus.kind === 'error' ? 'alert' : 'status'}
+          >
+            {fileStatus.message}
+          </div>
+        ) : null}
+
+        <div className="workspace three-column">
+          <div className="code-panel">
+            <div className="code-panel-header danger">
+              <span>{t('log.originalLogs')}</span>
+              <span className="muted">
+                {t('log.lineCount', { count: input.split('\n').filter(Boolean).length })} · {formatBytes(input)}
               </span>
-            </label>
+            </div>
+            <textarea
+              className="text-input"
+              value={input}
+              onChange={(event) => {
+                setInput(event.currentTarget.value)
+                setDisabledFindingIds(new Set())
+                setFileStatus(null)
+                setClearPending(false)
+              }}
+              placeholder={t('log.placeholder')}
+              aria-label={t('log.originalLogs')}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              data-gramm="false"
+            />
           </div>
-          <div className="stats" style={{ marginBottom: '0.85rem' }}>
-            <span className="risk-pill high">{t('log.highRisk', { count: stats.high })}</span>
-            <span className="risk-pill medium">{t('log.mediumRisk', { count: stats.medium })}</span>
-            <span className="risk-pill low">{t('log.lowRisk', { count: stats.low })}</span>
+
+          <div className="code-panel">
+            <div className="code-panel-header success">
+              <span>{t('log.redactedPreview')}</span>
+              <span className="muted">
+                {t('log.lineCount', { count: output.split('\n').filter(Boolean).length })} · {formatBytes(output)}
+              </span>
+            </div>
+            <textarea
+              className="text-input output"
+              value={output}
+              readOnly
+              placeholder={t('log.outputPlaceholder')}
+              aria-label={t('log.redactedPreview')}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              data-gramm="false"
+            />
           </div>
-          <FindingList findings={visibleFindings} onToggle={sanitizer.toggleFinding} />
-        </aside>
-      </section>
 
-      <section className="stat-grid" style={{ marginTop: '1rem' }}>
-        <article className="stat-card">
-          <span className="icon-box">♢</span>
-          <span>
-            <small className="muted">{t('log.totalFindings')}</small>
-            <strong>{sanitizer.findings.length}</strong>
-          </span>
-        </article>
-        <article className="stat-card">
-          <span className="icon-box green">✓</span>
-          <span>
-            <small className="muted">{t('log.enabledReplacements')}</small>
-            <strong>{enabledFindings.length}</strong>
-          </span>
-        </article>
-        <article className="stat-card">
-          <span className="icon-box purple">◷</span>
-          <span>
-            <small className="muted">{t('log.scanDuration')}</small>
-            <strong>{scanMs || 0} ms</strong>
-          </span>
-        </article>
-        <article className="stat-card">
-          <span className="icon-box orange">▦</span>
-          <span>
-            <small className="muted">{t('log.detectedCategories')}</small>
-            <strong>{categories}</strong>
-          </span>
-        </article>
-      </section>
+          <aside className="side-panel">
+            <div className="panel-heading">
+              <h2>
+                {t('log.findingsTitle')}{' '}
+                <small className="muted">{t('log.itemCount', { count: findings.length })}</small>
+              </h2>
+              <label className="toggle">
+                {t('log.enabledOnly')}
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    checked={showEnabledOnly}
+                    onChange={(event) => setShowEnabledOnly(event.currentTarget.checked)}
+                  />
+                  <span />
+                </span>
+              </label>
+            </div>
+            {findings.length > 0 ? (
+              <div className="stats" style={{ marginBottom: '0.75rem' }}>
+                <span className="risk-pill high">{t('log.highRisk', { count: stats.high })}</span>
+                <span className="risk-pill medium">{t('log.mediumRisk', { count: stats.medium })}</span>
+                <span className="risk-pill low">{t('log.lowRisk', { count: stats.low })}</span>
+              </div>
+            ) : null}
+            <FindingList findings={visibleFindings} onToggle={handleToggleFinding} />
+          </aside>
+        </div>
 
-      <aside className="notice warning" style={{ marginTop: '1rem' }}>
-        ⚠ {t('log.warningReview')}
-      </aside>
+        <div className="workbench-footnote">
+          <span>{t('log.warningReview')}</span>
+          {findings.length > 0 ? (
+            <span>
+              {t('log.enabledReplacements')}: <strong>{enabledFindings.length}</strong> / {findings.length} · {scanMs} ms
+            </span>
+          ) : null}
+        </div>
+      </section>
     </>
   )
 }
