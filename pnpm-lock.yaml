@@ -75,7 +75,7 @@ importers:
   packages/rules:
     dependencies:
       '@maskrail/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
 
 packages:

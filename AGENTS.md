@@ -138,4 +138,5 @@ pnpm mcp
 - Cloudflare Pages 推荐配置：Root directory `.`，Build command `pnpm build`，Output `apps/studio/dist`。
 - GitHub Pages workflow 位于 `.github/workflows/pages.yml`，后续是否保留以计划为准。
 - PR 校验 workflow 位于 `.github/workflows/ci.yml`，输出必需状态检查 `verify`。
+- npm 核心包发布 workflow 位于 `.github/workflows/publish-packages.yml`（绑定 `npm-publish` 环境，通过 OIDC Trusted Publishing 发布 `@maskrail/core` 与 `@maskrail/rules`）。
 - 每次发布前执行 `pnpm check`。
