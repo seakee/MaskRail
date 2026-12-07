@@ -44,7 +44,6 @@ git@github.com:seakee/MaskRail.git
 
 当前主线来自 `../plan/execution-task-table.md`：
 
-- `MR-M0-06` 配置基础分支保护与 secret 策略。
 - `MR-M1-07` 配置开源演示站自动部署。
 - `MR-M1-08` 发布 `v0.1.0` 文本脱敏 MVP。
 - M0：目录治理和仓库初始化。
@@ -139,4 +138,5 @@ pnpm mcp
 - 在根工作区中，开源演示站发布来源是 `public/` 的 split 输出，而不是手工维护的 split 分支。
 - Cloudflare Pages 推荐配置：Root directory `.`，Build command `pnpm build`，Output `apps/studio/dist`。
 - GitHub Pages workflow 位于 `.github/workflows/pages.yml`，后续是否保留以计划为准。
+- PR 校验 workflow 位于 `.github/workflows/ci.yml`，输出必需状态检查 `verify`。
 - 每次发布前执行 `pnpm check`。
