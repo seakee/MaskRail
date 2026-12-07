@@ -1,0 +1,47 @@
+{
+  "name": "@maskrail/image-redactor-core",
+  "version": "0.2.0",
+  "description": "Local-first, zero-dependency pixel and canvas image redaction engine for MaskRail.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "sideEffects": false,
+  "keywords": [
+    "maskrail",
+    "image-redaction",
+    "screenshot",
+    "blur",
+    "mosaic",
+    "privacy",
+    "canvas",
+    "local-first"
+  ],
+  "homepage": "https://github.com/seakee/MaskRail#readme",
+  "bugs": {
+    "url": "https://github.com/seakee/MaskRail/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seakee/MaskRail.git",
+    "directory": "packages/image-redactor-core"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "publishConfig": {
+    "access": "public"
+  }
+}

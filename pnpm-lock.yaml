@@ -35,6 +35,9 @@ importers:
       '@maskrail/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@maskrail/image-redactor-core':
+        specifier: workspace:*
+        version: link:../../packages/image-redactor-core
       '@maskrail/rules':
         specifier: workspace:*
         version: link:../../packages/rules
@@ -65,6 +68,8 @@ importers:
         version: link:../local-files
 
   packages/core: {}
+
+  packages/image-redactor-core: {}
 
   packages/local-files:
     dependencies:

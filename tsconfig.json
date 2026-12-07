@@ -8,6 +8,9 @@
       "path": "./packages/rules/tsconfig.json"
     },
     {
+      "path": "./packages/image-redactor-core/tsconfig.json"
+    },
+    {
       "path": "./apps/studio/tsconfig.app.json"
     },
     {
