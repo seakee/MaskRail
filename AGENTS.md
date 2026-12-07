@@ -44,12 +44,11 @@ git@github.com:seakee/MaskRail.git
 
 当前主线来自 `../plan/execution-task-table.md`：
 
-- `MR-M1-07` 配置开源演示站自动部署。
-- `MR-M1-08` 发布 `v0.1.0` 文本脱敏 MVP。
-- M0：目录治理和仓库初始化。
-- M1：文本脱敏开源 MVP。
-- M4：图片打码 MVP，后续阶段。
-- M5：PDF 脱敏打码 MVP，后续阶段。
+- M0：目录治理、仓库初始化与分支保护/安全策略（已完成）。
+- M1：文本脱敏开源 MVP、`https://seakee.github.io/MaskRail/` 与 `v0.1.0` 发布（已完成）。
+- M3：`MR-M3-01`~`06` 建设并上线 `doc.maskrail.com` 文档站（下一项与本目录直接相关的里程碑）。
+- M4：图片打码 MVP（`v0.2.0`），后续阶段。
+- M5：PDF 脱敏打码 MVP（`v0.3.0`），后续阶段。
 
 M1 首版开源目标：
 
