@@ -13,9 +13,9 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
   const tmpOut = mkdtempSync(join(tmpdir(), 'maskrail-docs-out-'))
   try {
     const stats = await buildDocs({ docsDir: REAL_DOCS_DIR, outDir: tmpOut })
-    assert.equal(stats.pageCount, 34)
-    assert.equal(stats.searchEntries, 34)
-    assert.equal(stats.sitemapCount, 34)
+    assert.equal(stats.pageCount, 36)
+    assert.equal(stats.searchEntries, 36)
+    assert.equal(stats.sitemapCount, 36)
 
     assert.equal(existsSync(join(tmpOut, 'index.html')), true)
     assert.equal(existsSync(join(tmpOut, '404.html')), true)
@@ -28,14 +28,16 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.equal(existsSync(join(tmpOut, 'en/tools/pdf-redactor/index.html')), true)
     assert.equal(existsSync(join(tmpOut, 'zh-CN/tools/pdf-redactor/index.html')), true)
     assert.equal(existsSync(join(tmpOut, 'zh-CN/tools/cli/index.html')), true)
+    assert.equal(existsSync(join(tmpOut, 'en/tools/agent-skill/index.html')), true)
+    assert.equal(existsSync(join(tmpOut, 'zh-CN/tools/agent-skill/index.html')), true)
     const zhCliHtml = readFileSync(join(tmpOut, 'zh-CN/tools/cli/index.html'), 'utf8')
     assert.match(zhCliHtml, /<link rel="canonical" href="https:\/\/doc\.maskrail\.com\/zh-CN\/tools\/cli\/"/)
     assert.match(zhCliHtml, /hreflang="en" href="https:\/\/doc\.maskrail\.com\/en\/tools\/cli\/"/)
     assert.match(zhCliHtml, /class="code-copy-btn"/)
 
     const searchIndex = JSON.parse(readFileSync(join(tmpOut, 'search-index.json'), 'utf8'))
-    assert.equal(searchIndex.filter((e) => e.locale === 'en').length, 17)
-    assert.equal(searchIndex.filter((e) => e.locale === 'zh-CN').length, 17)
+    assert.equal(searchIndex.filter((e) => e.locale === 'en').length, 18)
+    assert.equal(searchIndex.filter((e) => e.locale === 'zh-CN').length, 18)
   } finally {
     rmSync(tmpOut, { recursive: true, force: true })
   }

@@ -1,13 +1,50 @@
 {
   "name": "@maskrail/local-files",
-  "private": true,
   "version": "0.1.0",
+  "description": "Local UTF-8 file scanning, redaction, and MASKRAIL_ALLOWED_ROOTS boundary enforcement shared by MaskRail CLI and MCP.",
+  "license": "AGPL-3.0-only",
   "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "maskrail",
+    "redaction",
+    "sanitization",
+    "local-files",
+    "cli",
+    "mcp",
+    "privacy"
+  ],
+  "homepage": "https://doc.maskrail.com/en/tools/cli/",
+  "bugs": {
+    "url": "https://github.com/seakee/MaskRail/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seakee/MaskRail.git",
+    "directory": "packages/local-files"
+  },
+  "files": [
+    "src/index.js",
+    "src/index.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
-    ".": "./src/index.js"
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "types": "./src/index.d.ts",
+  "main": "./src/index.js",
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
-    "@maskrail/core": "workspace:*",
-    "@maskrail/rules": "workspace:*"
+    "@maskrail/core": "workspace:^",
+    "@maskrail/rules": "workspace:^"
   }
 }

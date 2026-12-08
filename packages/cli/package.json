@@ -1,15 +1,46 @@
 {
   "name": "@maskrail/cli",
-  "private": true,
   "version": "0.1.0",
+  "description": "Local-first CLI for scanning and redacting sensitive secrets in log and config files without printing raw values.",
+  "license": "AGPL-3.0-only",
   "type": "module",
-  "scripts": {
-    "start": "node src/index.js"
+  "engines": {
+    "node": ">=20"
   },
+  "keywords": [
+    "maskrail",
+    "cli",
+    "redaction",
+    "sanitization",
+    "logs",
+    "secrets",
+    "pii",
+    "local-first"
+  ],
+  "homepage": "https://doc.maskrail.com/en/tools/cli/",
+  "bugs": {
+    "url": "https://github.com/seakee/MaskRail/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seakee/MaskRail.git",
+    "directory": "packages/cli"
+  },
+  "files": [
+    "src/index.js",
+    "README.md",
+    "LICENSE"
+  ],
   "bin": {
     "maskrail": "./src/index.js"
   },
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
-    "@maskrail/local-files": "workspace:*"
+    "@maskrail/local-files": "workspace:^"
   }
 }

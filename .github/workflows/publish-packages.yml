@@ -47,7 +47,7 @@ jobs:
 
       - name: Publish updated @maskrail packages (idempotent)
         run: |
-          for dir in packages/core packages/rules packages/image-redactor-core packages/pdf-redactor-core; do
+          for dir in packages/core packages/rules packages/image-redactor-core packages/pdf-redactor-core packages/local-files packages/cli packages/mcp; do
             name=$(node -p "require('./${dir}/package.json').name")
             version=$(node -p "require('./${dir}/package.json').version")
             if npm view "${name}@${version}" version >/dev/null 2>&1; then

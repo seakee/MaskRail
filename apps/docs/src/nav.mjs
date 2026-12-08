@@ -90,6 +90,7 @@ export const SIDEBAR = {
         { slug: 'tools/pdf-redactor', label: 'PDF Redactor' },
         { slug: 'tools/cli', label: 'MaskRail CLI' },
         { slug: 'tools/mcp', label: 'MaskRail MCP' },
+        { slug: 'tools/agent-skill', label: 'Agent Skill' },
       ],
     },
     {
@@ -137,6 +138,7 @@ export const SIDEBAR = {
         { slug: 'tools/pdf-redactor', label: 'PDF 脱敏' },
         { slug: 'tools/cli', label: 'MaskRail CLI' },
         { slug: 'tools/mcp', label: 'MaskRail MCP' },
+        { slug: 'tools/agent-skill', label: 'Agent Skill' },
       ],
     },
     {

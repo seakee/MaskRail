@@ -18,7 +18,7 @@ MaskRail 是一个 pnpm workspace，包含两个静态站点应用（Studio 与�
 - `docs`：中英双语 Markdown 文档唯一事实源，同时服务于仓库阅读与 `apps/docs` 独立文档站构建。
 - `scripts`：构建辅助脚本，例如生成带版本预缓存清单的 `generate-service-worker.mjs`。
 - `tests/e2e`：Playwright 浏览器端到端与 GitHub Pages 子路径回归测试。
-- `skills/codex`：面向 Agent 的本地安全脱敏工作流 skill。
+- `skills/maskrail-local-redaction`：面向 AI 编程助手的跨平台本地安全脱敏工作流 Skill（`SKILL.md`）。
 
 ## 依赖流向
 

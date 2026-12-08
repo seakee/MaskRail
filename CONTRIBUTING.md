@@ -31,7 +31,7 @@ This repository is a pnpm monorepo:
 - `packages/rules`: built-in rule packs.
 - `packages/cli`: local text file CLI.
 - `packages/mcp`: local MCP server for file-path tools.
-- `skills/codex`: agent workflow instructions.
+- `skills/maskrail-local-redaction`: cross-platform agent redaction skill (`SKILL.md`).
 
 See [Project structure](docs/en/development/project-structure.md) for the workspace layout and dependency flow. See [Capabilities](docs/en/product/capabilities.md) for the product capability map.
 

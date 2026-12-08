@@ -1,38 +1,44 @@
 # MaskRail MCP
 
-MaskRail MCP 让助手通过文件路径扫描或脱敏本地 UTF-8 文本文件，避免把原始内容发进聊天上下文。
+MaskRail MCP（`@maskrail/mcp`）是一个本地 stdio Model Context Protocol 服务，让 AI 编程助手（Claude Code、Cursor、Codex、Windsurf 等）通过**本地文件路径**扫描或脱敏 UTF-8 文本文件，避免把原始日志和密钥送进对话上下文。
 
-## 工具
+## 快速配置（一行 `npx`，Node.js >= 20）
 
-- `scan_file`：扫描本地 UTF-8 文本文件，并返回计数和规则摘要。
-- `redact_file`：写入本地脱敏输出文件，并返回计数和 `outputPath`。除非传入 `overwrite: true`，否则拒绝覆盖已存在的输出文件。
-- `list_rule_packs`：列出内置规则包。
+在你的 MCP 客户端配置文件中加入：
 
-## 隐私契约
-
-工具接收本地文件路径，而不是原始文本。工具响应不包含原始命中值或原始文件内容。
-
-配合助手使用 MCP 时，应把文件路径传给本地工具。不要先把原始日志粘贴进聊天，再要求 MaskRail 脱敏。
-
-## MCP 服务
-
-当前实现是一个最小 stdio JSON-RPC 服务，消息按换行分隔。
-
-```bash
-node packages/mcp/src/index.js
+```json
+{
+  "mcpServers": {
+    "maskrail": {
+      "command": "npx",
+      "args": ["-y", "@maskrail/mcp"],
+      "env": {
+        "MASKRAIL_ALLOWED_ROOTS": "/path/to/your/workspace"
+      }
+    }
+  }
+}
 ```
 
-它支持：
+> `MASKRAIL_ALLOWED_ROOTS` 为可选项，支持按当前系统路径分隔符（macOS / Linux 用 `:`，Windows 用 `;`）配置一个或多个允许访问的根目录，并会解析真实路径防止符号链接越界。
 
-- `initialize`
-- `tools/list`
-- `tools/call`
-- `ping`
-
-## 可选路径边界
-
-设置 `MASKRAIL_ALLOWED_ROOTS` 可以限制 MCP 只访问一个或多个根目录。使用当前平台的路径分隔符，例如：
+在开源仓库内本地开发调试时，也可以直接启动：
 
 ```bash
-MASKRAIL_ALLOWED_ROOTS="/Users/me/project:/tmp/maskrail" node packages/mcp/src/index.js
+pnpm mcp
 ```
+
+## 暴露的工具
+
+| 工具名 | 只读标记 | 说明 |
+| --- | --- | --- |
+| `scan_file` | `readOnlyHint: true` | 扫描本地 UTF-8 文本文件，仅返回命中数量、风险级别与规则摘要 |
+| `redact_file` | `readOnlyHint: false` | 将脱敏后的文本写入新的 `outputPath` 并返回摘要；默认拒绝覆盖原文件或已有目标（除非传入 `overwrite: true`） |
+| `list_rule_packs` | `readOnlyHint: true` | 列出内置规则包 ID、名称、默认状态与规则数 |
+
+## 隐私与协议说明
+
+- **不返回原始敏感值**：所有工具接收本地文件路径而非原始文本，返回体仅包含路径、计数和规则摘要。
+- **协议兼容性**：采用标准换行分隔 JSON-RPC 2.0 over stdio，支持 `initialize`（兼容 `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25` 协议版本协商）、`tools/list`、`tools/call` 与 `ping`。
+- **规范错误处理**：路径越界、文件不存在、目标文件已存在等工具级校验错误会返回标准 MCP `{ isError: true, content: [...] }`，便于模型安全识别并修正调用，而不会导致服务端异常退出。
+- **推荐搭配 Skill**：配合 [Agent Skill（`maskrail-local-redaction`）](./agent-skill.md) 使用，可进一步约束助手先调用本地脱敏再分析问题。

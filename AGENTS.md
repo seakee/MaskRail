@@ -74,7 +74,7 @@ M1 首版只承载文本脱敏能力。图片打码与 PDF 脱敏打码属于后
 - `packages/local-files`：CLI/MCP 共用本地文本文件适配器。
 - `packages/cli`：命令行入口。
 - `packages/mcp`：Agent 本地文件工具。
-- `skills/codex`：Agent 安全脱敏工作流。
+- `skills/maskrail-local-redaction`：跨平台 Agent 安全脱敏工作流 Skill。
 - `docs`：开源文档。
 
 依赖流向必须保持单向：

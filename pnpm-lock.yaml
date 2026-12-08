@@ -70,7 +70,7 @@ importers:
   packages/cli:
     dependencies:
       '@maskrail/local-files':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../local-files
 
   packages/core: {}
@@ -80,16 +80,16 @@ importers:
   packages/local-files:
     dependencies:
       '@maskrail/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@maskrail/rules':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../rules
 
   packages/mcp:
     dependencies:
       '@maskrail/local-files':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../local-files
 
   packages/pdf-redactor-core:

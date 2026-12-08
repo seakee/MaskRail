@@ -1,10 +1,14 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs'
 import {
+  getAllowedRootsFromEnv,
   getPackIdsFromCsv,
   listRulePacks,
   redactLocalTextFile,
   scanLocalTextFile,
-} from '../../local-files/src/index.js'
+} from '@maskrail/local-files'
+
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
 
 function parseArgs(argv) {
   const normalizedArgv = argv[0] === '--' ? argv.slice(1) : argv
@@ -31,13 +35,21 @@ function printJson(value) {
   process.stdout.write(`${JSON.stringify(value, null, 2)}\n`)
 }
 
+function resolveAllowedRoots(options) {
+  if (typeof options.roots === 'string' && options.roots.trim()) {
+    return getAllowedRootsFromEnv(options.roots)
+  }
+  return getAllowedRootsFromEnv()
+}
+
 async function scanFile(options) {
-  if (!options.in) {
+  if (!options.in || typeof options.in !== 'string') {
     throw new Error('Missing --in <file>')
   }
   const { inputPath, summary } = await scanLocalTextFile({
     inputPath: options.in,
     rulePackIds: getPackIdsFromCsv(options.packs),
+    allowedRoots: resolveAllowedRoots(options),
   })
   printJson({
     inputPath,
@@ -46,10 +58,10 @@ async function scanFile(options) {
 }
 
 async function redactFile(options) {
-  if (!options.in) {
+  if (!options.in || typeof options.in !== 'string') {
     throw new Error('Missing --in <file>')
   }
-  if (!options.out) {
+  if (!options.out || typeof options.out !== 'string') {
     throw new Error('Missing --out <file>')
   }
 
@@ -58,6 +70,7 @@ async function redactFile(options) {
       inputPath: options.in,
       outputPath: options.out,
       rulePackIds: getPackIdsFromCsv(options.packs),
+      allowedRoots: resolveAllowedRoots(options),
       overwrite: Boolean(options.overwrite || options.force),
     }),
   )
@@ -68,21 +81,26 @@ async function printRulePacks() {
 }
 
 function printHelp() {
-  process.stdout.write(`MaskRail CLI
+  process.stdout.write(`MaskRail CLI v${pkg.version}
 
 Usage:
-  maskrail scan --in <file> [--packs general,ai-api]
-  maskrail redact --in <file> --out <file> [--packs general,ai-api] [--overwrite]
+  maskrail scan --in <file> [--packs general,ai-api] [--roots <dir1:dir2>]
+  maskrail redact --in <file> --out <file> [--packs general,ai-api] [--roots <dir1:dir2>] [--overwrite]
   maskrail rule-packs
+  maskrail --version
 
-Raw findings are never printed. Redaction refuses to overwrite existing output files unless --overwrite is passed.
+Raw findings are never printed. Redaction refuses to overwrite the input file or existing output files unless --overwrite is passed.
 `)
 }
 
 async function main() {
   const { command, options } = parseArgs(process.argv.slice(2))
-  if (!command || command === 'help' || command === '--help') {
+  if (!command || command === 'help' || command === '--help' || command === '-h') {
     printHelp()
+    return
+  }
+  if (command === '--version' || command === '-v' || command === 'version') {
+    process.stdout.write(`${pkg.version}\n`)
     return
   }
   if (command === 'scan') {

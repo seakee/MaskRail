@@ -58,8 +58,34 @@ Core packages are published to npm under `AGPL-3.0-only` for direct use in brows
 | `@maskrail/rules` | 13 built-in rule packs for common developer leak patterns | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
 | `@maskrail/image-redactor-core` | Zero-dependency pixel and canvas image redaction engine | [![npm](https://img.shields.io/npm/v/@maskrail/image-redactor-core)](https://www.npmjs.com/package/@maskrail/image-redactor-core) |
 | `@maskrail/pdf-redactor-core` | Normalized PDF page geometry, page-isolated redaction, and clean raster PDF rebuild engine | [![npm](https://img.shields.io/npm/v/@maskrail/pdf-redactor-core)](https://www.npmjs.com/package/@maskrail/pdf-redactor-core) |
+| `@maskrail/local-files` | Local UTF-8 file adapter and `MASKRAIL_ALLOWED_ROOTS` boundary guard | [![npm](https://img.shields.io/npm/v/@maskrail/local-files)](https://www.npmjs.com/package/@maskrail/local-files) |
+| `@maskrail/cli` | Zero-install `npx` CLI for local log & config redaction | [![npm](https://img.shields.io/npm/v/@maskrail/cli)](https://www.npmjs.com/package/@maskrail/cli) |
+| `@maskrail/mcp` | Local stdio MCP server for file-path redaction without leaking raw secrets into chat | [![npm](https://img.shields.io/npm/v/@maskrail/mcp)](https://www.npmjs.com/package/@maskrail/mcp) |
 
-Quick start:
+One-line CLI, MCP & Agent Skill (Node.js >= 20):
+
+```bash
+# Local file redaction from terminal (never prints raw secrets)
+npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
+
+# Install cross-platform Agent Skill (Claude Code / Codex / Cursor)
+npx skills add seakee/MaskRail
+```
+
+MCP client config (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "maskrail": {
+      "command": "npx",
+      "args": ["-y", "@maskrail/mcp"]
+    }
+  }
+}
+```
+
+TypeScript / JavaScript SDK quick start:
 
 ```bash
 pnpm add @maskrail/core @maskrail/rules
@@ -86,7 +112,7 @@ Key guides:
 
 - [Self-hosting](docs/en/deployment/self-hosting.md) · [GitHub Pages deployment](docs/en/deployment/github-pages.md)
 - [Image Redactor](docs/en/tools/image-redactor.md) · [PDF Redactor](docs/en/tools/pdf-redactor.md)
-- [CLI](docs/en/tools/cli.md) · [MCP](docs/en/tools/mcp.md)
+- [CLI](docs/en/tools/cli.md) · [MCP](docs/en/tools/mcp.md) · [Agent Skill](docs/en/tools/agent-skill.md)
 - [Rule authoring](docs/en/development/rule-authoring.md) · [Privacy model](docs/en/product/privacy-model.md)
 
 ## Project Layout
@@ -95,7 +121,8 @@ MaskRail is a monorepo with the following surfaces:
 
 - `apps/studio`: open-source browser workspace for log sanitizing, manual image redaction, visual PDF redaction, and rule testing.
 - `apps/docs`: standalone static bilingual documentation site (`doc.maskrail.com`).
-- `packages/cli` and `packages/mcp`: local file-path tools for shell, CI, and AI agent workflows.
+- `packages/cli` and `packages/mcp`: local file-path tools for shell, CI, and AI agent workflows (`@maskrail/cli`, `@maskrail/mcp`).
+- `skills/maskrail-local-redaction`: cross-platform local-first redaction skill (`SKILL.md`) for coding agents.
 
 Shared packages:
 
@@ -103,8 +130,7 @@ Shared packages:
 - `packages/rules`: built-in rule packs (`@maskrail/rules`).
 - `packages/image-redactor-core`: zero-dependency pixel and canvas image redaction engine (`@maskrail/image-redactor-core`).
 - `packages/pdf-redactor-core`: normalized page coordinates, page-isolated redaction, and clean raster PDF rebuilding engine (`@maskrail/pdf-redactor-core`).
-- `packages/local-files`: local file adapter shared by CLI and MCP.
-
+- `packages/local-files`: local file adapter shared by CLI and MCP (`@maskrail/local-files`).
 See [project structure](docs/en/development/project-structure.md) for package boundaries and dependency flow.
 
 ## Privacy Model

@@ -58,8 +58,34 @@ DATABASE_URL=[REDACTED_DATABASE_URL_1]
 | `@maskrail/rules` | 13 组开箱即用的内置敏感信息规则包 | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
 | `@maskrail/image-redactor-core` | 零外部依赖的纯像素与 Canvas 图片打码引擎 | [![npm](https://img.shields.io/npm/v/@maskrail/image-redactor-core)](https://www.npmjs.com/package/@maskrail/image-redactor-core) |
 | `@maskrail/pdf-redactor-core` | PDF 归一化坐标、页级隔离与空白 PDF 逐页重建引擎 | [![npm](https://img.shields.io/npm/v/@maskrail/pdf-redactor-core)](https://www.npmjs.com/package/@maskrail/pdf-redactor-core) |
+| `@maskrail/local-files` | CLI / MCP 共用的本地文件脱敏与目录边界校验库 | [![npm](https://img.shields.io/npm/v/@maskrail/local-files)](https://www.npmjs.com/package/@maskrail/local-files) |
+| `@maskrail/cli` | 一行 `npx` 本地日志文件扫描与脱敏命令行工具 | [![npm](https://img.shields.io/npm/v/@maskrail/cli)](https://www.npmjs.com/package/@maskrail/cli) |
+| `@maskrail/mcp` | 本地 stdio MCP 服务（文件路径脱敏，0 原文入上下文） | [![npm](https://img.shields.io/npm/v/@maskrail/mcp)](https://www.npmjs.com/package/@maskrail/mcp) |
 
-快速集成示例：
+一行运行 CLI、MCP 与安装 Agent Skill（Node.js >= 20）：
+
+```bash
+# 命令行本地脱敏（不打印原始敏感值）
+npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
+
+# 安装跨平台 Agent Skill（Claude Code / Codex / Cursor）
+npx skills add seakee/MaskRail
+```
+
+MCP 客户端配置（`mcp.json`）：
+
+```json
+{
+  "mcpServers": {
+    "maskrail": {
+      "command": "npx",
+      "args": ["-y", "@maskrail/mcp"]
+    }
+  }
+}
+```
+
+TypeScript / JavaScript SDK 快速集成：
 
 ```bash
 pnpm add @maskrail/core @maskrail/rules
@@ -86,7 +112,7 @@ const { output } = redactText(raw, findings)
 
 - [自部署指南](docs/zh-CN/deployment/self-hosting.md) · [GitHub Pages 部署](docs/zh-CN/deployment/github-pages.md)
 - [图片打码](docs/zh-CN/tools/image-redactor.md) · [PDF 脱敏](docs/zh-CN/tools/pdf-redactor.md)
-- [CLI 工具](docs/zh-CN/tools/cli.md) · [MCP 服务](docs/zh-CN/tools/mcp.md)
+- [CLI 工具](docs/zh-CN/tools/cli.md) · [MCP 服务](docs/zh-CN/tools/mcp.md) · [Agent Skill](docs/zh-CN/tools/agent-skill.md)
 - [规则编写](docs/zh-CN/development/rule-authoring.md) · [隐私模型](docs/zh-CN/product/privacy-model.md)
 
 ## 项目结构
@@ -95,7 +121,8 @@ MaskRail 是一个 monorepo，包含以下主要应用与工具入口：
 
 - `apps/studio`：开源浏览器工作台，提供日志脱敏、图片手动打码、PDF 视觉脱敏与规则测试。
 - `apps/docs`：独立双语静态文档站构建器（`doc.maskrail.com`）。
-- `packages/cli` 与 `packages/mcp`：面向 shell、CI 与本地 AI Agent 的文件路径脱敏工具。
+- `packages/cli` 与 `packages/mcp`：面向 shell、CI 与本地 AI Agent 的文件路径脱敏工具（`@maskrail/cli`、`@maskrail/mcp`）。
+- `skills/maskrail-local-redaction`：面向 AI 编程助手的跨平台本地脱敏 Skill（`SKILL.md`）。
 
 共享包：
 
@@ -103,8 +130,7 @@ MaskRail 是一个 monorepo，包含以下主要应用与工具入口：
 - `packages/rules`：内置规则包（`@maskrail/rules`）。
 - `packages/image-redactor-core`：零外部依赖的纯像素与 Canvas 图片打码引擎（`@maskrail/image-redactor-core`）。
 - `packages/pdf-redactor-core`：PDF 归一化坐标、页级区域隔离与空白 PDF 逐页栅格重建引擎（`@maskrail/pdf-redactor-core`）。
-- `packages/local-files`：CLI 和 MCP 共用的本地文件适配器。
-
+- `packages/local-files`：CLI 和 MCP 共用的本地文件适配器（`@maskrail/local-files`）。
 包边界和依赖流向见 [项目结构](docs/zh-CN/development/project-structure.md)。
 
 ## 隐私模型

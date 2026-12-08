@@ -18,7 +18,7 @@ For product behavior and user-facing capability boundaries, see [Capabilities](.
 - `docs`: single source of truth for bilingual Markdown documentation, rendered both on GitHub and by `apps/docs`.
 - `scripts`: build helper scripts, such as `generate-service-worker.mjs` for the versioned precache manifest.
 - `tests/e2e`: Playwright end-to-end and GitHub Pages base-path regression tests.
-- `skills/codex`: local-first redaction workflow skill for coding agents.
+- `skills/maskrail-local-redaction`: cross-platform local-first redaction skill (`SKILL.md`) for coding agents.
 
 ## Dependency flow
 

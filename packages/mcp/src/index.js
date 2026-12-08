@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import {
   getAllowedRootsFromEnv,
@@ -6,25 +7,47 @@ import {
   listRulePacks as listLocalRulePacks,
   redactLocalTextFile,
   scanLocalTextFile,
-} from '../../local-files/src/index.js'
+} from '@maskrail/local-files'
 
-const protocolVersion = '2025-11-25'
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+
+const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
+const LATEST_PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[0]
+
 const allowedRoots = getAllowedRootsFromEnv()
 
-function textResult(value) {
-  return {
-    content: [
-      {
-        type: 'text',
-        text: JSON.stringify(value, null, 2),
-      },
-    ],
+class RpcError extends Error {
+  constructor(code, message) {
+    super(message)
+    this.code = code
   }
 }
 
+function textResult(value, isError = false) {
+  const payload = {
+    content: [
+      {
+        type: 'text',
+        text: typeof value === 'string' ? value : JSON.stringify(value, null, 2),
+      },
+    ],
+  }
+  if (isError) {
+    payload.isError = true
+  }
+  return payload
+}
+
+function negotiateProtocolVersion(requestedVersion) {
+  if (typeof requestedVersion === 'string' && SUPPORTED_PROTOCOL_VERSIONS.includes(requestedVersion)) {
+    return requestedVersion
+  }
+  return LATEST_PROTOCOL_VERSION
+}
+
 async function scanFile(args = {}) {
-  if (!args.inputPath) {
-    throw new Error('scan_file requires inputPath')
+  if (!args || typeof args.inputPath !== 'string' || !args.inputPath.trim()) {
+    throw new Error('scan_file requires a non-empty inputPath')
   }
   const { inputPath, summary } = await scanLocalTextFile({
     inputPath: args.inputPath,
@@ -38,11 +61,11 @@ async function scanFile(args = {}) {
 }
 
 async function redactFile(args = {}) {
-  if (!args.inputPath) {
-    throw new Error('redact_file requires inputPath')
+  if (!args || typeof args.inputPath !== 'string' || !args.inputPath.trim()) {
+    throw new Error('redact_file requires a non-empty inputPath')
   }
-  if (!args.outputPath) {
-    throw new Error('redact_file requires outputPath')
+  if (typeof args.outputPath !== 'string' || !args.outputPath.trim()) {
+    throw new Error('redact_file requires a non-empty outputPath')
   }
   return textResult(
     await redactLocalTextFile({
@@ -63,7 +86,13 @@ const tools = [
   {
     name: 'scan_file',
     title: 'Scan Local File',
-    description: 'Scan a local UTF-8 text file for sensitive values. The raw file contents and raw findings are not returned.',
+    description: 'Scan a local UTF-8 text file for sensitive values. Raw file contents and matched values are never returned.',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -80,7 +109,13 @@ const tools = [
   {
     name: 'redact_file',
     title: 'Redact Local File',
-    description: 'Redact a local UTF-8 text file into another local file. Only summary metadata and outputPath are returned.',
+    description: 'Redact a local UTF-8 text file into a separate sanitized output file. Only summary metadata and outputPath are returned.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: 'object',
       properties: {
@@ -102,7 +137,13 @@ const tools = [
   {
     name: 'list_rule_packs',
     title: 'List Rule Packs',
-    description: 'List built-in MaskRail rule packs without exposing sensitive content.',
+    description: 'List built-in MaskRail rule packs without accessing any user files.',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       type: 'object',
       properties: {},
@@ -110,38 +151,45 @@ const tools = [
   },
 ]
 
+async function handleToolCall(params) {
+  const { name, arguments: args } = params ?? {}
+  if (name !== 'scan_file' && name !== 'redact_file' && name !== 'list_rule_packs') {
+    throw new RpcError(-32602, `Unknown tool: ${String(name)}`)
+  }
+  try {
+    if (name === 'scan_file') {
+      return await scanFile(args)
+    }
+    if (name === 'redact_file') {
+      return await redactFile(args)
+    }
+    return await listRulePacks()
+  } catch (error) {
+    return textResult(error instanceof Error ? error.message : String(error), true)
+  }
+}
+
 async function handleRequest(message) {
   switch (message.method) {
     case 'initialize':
       return {
-        protocolVersion,
+        protocolVersion: negotiateProtocolVersion(message.params?.protocolVersion),
         capabilities: {
           tools: {},
         },
         serverInfo: {
           name: 'maskrail-mcp',
-          version: '0.1.0',
+          version: pkg.version,
         },
       }
     case 'tools/list':
       return { tools }
-    case 'tools/call': {
-      const { name, arguments: args } = message.params ?? {}
-      if (name === 'scan_file') {
-        return scanFile(args)
-      }
-      if (name === 'redact_file') {
-        return redactFile(args)
-      }
-      if (name === 'list_rule_packs') {
-        return listRulePacks()
-      }
-      throw new Error(`Unknown tool: ${name}`)
-    }
+    case 'tools/call':
+      return handleToolCall(message.params)
     case 'ping':
       return {}
     default:
-      throw new Error(`Unsupported method: ${message.method}`)
+      throw new RpcError(-32601, `Method not found: ${String(message.method)}`)
   }
 }
 
@@ -161,19 +209,38 @@ lines.on('line', async (line) => {
   let message
   try {
     message = JSON.parse(line)
-    if (message.id === undefined || message.id === null) {
-      return
-    }
-    const result = await handleRequest(message)
-    send({ jsonrpc: '2.0', id: message.id, result })
   } catch (error) {
     send({
       jsonrpc: '2.0',
-      id: message?.id ?? null,
+      id: null,
       error: {
-        code: -32603,
+        code: -32700,
+        message: error instanceof Error ? error.message : 'Parse error',
+      },
+    })
+    return
+  }
+
+  if (message.id === undefined || message.id === null) {
+    return
+  }
+
+  try {
+    const result = await handleRequest(message)
+    send({ jsonrpc: '2.0', id: message.id, result })
+  } catch (error) {
+    const code = error instanceof RpcError ? error.code : -32603
+    send({
+      jsonrpc: '2.0',
+      id: message.id,
+      error: {
+        code,
         message: error instanceof Error ? error.message : String(error),
       },
     })
   }
+})
+
+lines.on('close', () => {
+  process.exitCode = 0
 })

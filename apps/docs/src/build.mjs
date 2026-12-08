@@ -641,8 +641,9 @@ export async function buildDocs({
         const sourceFile = join(docsRoot, locale, relFile)
         const rawMarkdown = readFileSync(sourceFile, 'utf8')
 
-        // Docs Gate 3: Validate unique H1
-        const h1Matches = [...rawMarkdown.matchAll(/^#\s+(.+)$/gm)]
+        // Docs Gate 3: Validate unique H1 (ignoring fenced code blocks)
+        const markdownWithoutFences = rawMarkdown.replace(/^```[\s\S]*?^```[ \t]*$/gm, '')
+        const h1Matches = [...markdownWithoutFences.matchAll(/^#\s+(.+)$/gm)]
         if (h1Matches.length !== 1) {
           throw new Error(
             `Docs Gate failed: "${sourceRelPath}" must contain exactly one "# H1" heading (found ${h1Matches.length}).`,

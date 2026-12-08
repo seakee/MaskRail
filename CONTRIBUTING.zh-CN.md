@@ -29,7 +29,7 @@ pnpm dev
 - `packages/rules`：内置规则包。
 - `packages/cli`：本地文本文件 CLI。
 - `packages/mcp`：提供文件路径工具的本地 MCP 服务。
-- `skills/codex`：Agent 工作流说明。
+- `skills/maskrail-local-redaction`：跨平台 Agent 脱敏工作流 Skill（`SKILL.md`）。
 
 工作区结构和依赖流向见 [项目结构](docs/zh-CN/development/project-structure.md)。产品能力地图见 [功能能力](docs/zh-CN/product/capabilities.md)。
 

@@ -1,39 +1,57 @@
 # MaskRail CLI
 
-MaskRail CLI is the local file interface for agent and shell workflows. Use it when the content already lives in a local UTF-8 text file and you want a JSON summary or sanitized output without opening Studio.
+MaskRail CLI (`@maskrail/cli`) is a local-first command-line tool for terminal scripts, CI jobs, and AI coding workflows. Use it when content already lives in a local UTF-8 text file and you want a JSON summary or sanitized copy without opening a browser.
 
-## Commands
+## Quick Start (Node.js >= 20)
 
-From the repository root during development:
+Run directly with `npx` without cloning the repository:
+
+```bash
+# Scan for secrets (prints counts and rule summary only; never raw values)
+npx -y @maskrail/cli scan --in ./server.log
+
+# Redact into a new local file
+npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
+
+# Explicitly allow replacing an existing sanitized output
+npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log --overwrite
+
+# List built-in rule packs
+npx -y @maskrail/cli rule-packs
+```
+
+Or install globally to invoke `maskrail` directly:
+
+```bash
+npm install -g @maskrail/cli
+maskrail --version
+maskrail redact --in ./server.log --out ./server.sanitized.log
+```
+
+From the repository root during local development:
 
 ```bash
 pnpm cli -- scan --in ./server.log
 pnpm cli -- redact --in ./server.log --out ./server.sanitized.log
-pnpm cli -- redact --in ./server.log --out ./server.sanitized.log --overwrite
 pnpm cli -- rule-packs
 ```
 
-When installed as a package binary, the command shape is:
+## Privacy & Safety Contract
+
+- Reads raw files locally and writes sanitized copies locally with zero network requests.
+- Prints JSON summaries containing paths, counts, risk totals, and rule names only—**never raw matched secrets or raw file content**.
+- Refuses to overwrite the source input file or an existing output file unless `--overwrite` is explicitly supplied.
+
+## Optional Rule Packs & Directory Boundaries
+
+Select specific comma-separated rule packs and optionally restrict accessible directories with `--roots` or `MASKRAIL_ALLOWED_ROOTS` (realpath-verified against symlink escapes):
 
 ```bash
-maskrail scan --in ./server.log
-maskrail redact --in ./server.log --out ./server.sanitized.log
-maskrail redact --in ./server.log --out ./server.sanitized.log --overwrite
-maskrail rule-packs
+npx -y @maskrail/cli redact \
+  --in ./server.log \
+  --out ./server.sanitized.log \
+  --packs general,ai-api,github \
+  --roots "$PWD"
 ```
 
-## Privacy contract
-
-The CLI reads raw content from local files and writes sanitized content to local files. It prints JSON summaries with local paths, counts, risk summaries, and rule summaries.
-
-CLI output does not include raw findings or original file content.
-
-By default, `redact` refuses to overwrite the input file or an existing output file. Pass `--overwrite` only when replacing the existing sanitized output is intentional.
-
-## Optional rule packs
-
-Use comma-separated pack IDs:
-
-```bash
-pnpm cli -- redact --in ./server.log --out ./server.sanitized.log --packs general,ai-api,github
-```
+For automated coding-agent workflows, see [MaskRail MCP](./mcp.md) and [Agent Skill](./agent-skill.md).
