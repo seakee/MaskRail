@@ -7,11 +7,16 @@ const linearExample = ['lin', 'api', 'a'.repeat(36)].join('_')
 const sendgridExample = ['SG', 'a'.repeat(22), 'b'.repeat(43)].join('.')
 const resendExample = ['re', '12345678', 'AbCdEfGhIjKlMnOpQrStUvWx'].join('_')
 const shopifyExample = ['shpat', 'a'.repeat(32)].join('_')
+const planetscaleExample = ['pscale', 'tkn', 'a'.repeat(32)].join('_')
+const neonExample = ['napi', 'a1b2c3d4'.repeat(6)].join('_')
+const grafanaExample = ['glsa', 'A1b2C3d4'.repeat(4), 'a1b2c3d4'].join('_')
+const postmanExample = ['PMAK', 'a'.repeat(24), 'b'.repeat(34)].join('-')
 
 export const devSaasPack: RulePack = {
   id: 'dev-saas',
   name: 'Dev & SaaS',
-  description: 'GitLab, npm, PyPI, Linear, Datadog, SendGrid, Resend, Twilio, and Shopify developer tokens.',
+  description:
+    'GitLab, npm, PyPI, Linear, Datadog, SendGrid, Resend, Twilio, Shopify, PlanetScale, Neon, Grafana, and Postman developer tokens.',
   defaultEnabled: true,
   scope: 'global',
   examples: [gitlabExample, npmExample, linearExample],
@@ -135,6 +140,54 @@ export const devSaasPack: RulePack = {
       priority: 80,
       preserve: 'none',
       examples: [shopifyExample],
+    },
+    {
+      id: 'planetscale-token',
+      name: 'PlanetScale Token',
+      description: 'PlanetScale service token (pscale_tkn_).',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bpscale_tkn_[A-Za-z0-9_.-]{20,}\b/g,
+      placeholder: 'PLANETSCALE_TOKEN',
+      priority: 85,
+      preserve: 'none',
+      examples: [planetscaleExample],
+    },
+    {
+      id: 'neon-api-key',
+      name: 'Neon API Key',
+      description: 'Neon database API key (napi_).',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bnapi_[A-Za-z0-9]{32,}\b/g,
+      placeholder: 'NEON_API_KEY',
+      priority: 85,
+      preserve: 'none',
+      examples: [neonExample],
+    },
+    {
+      id: 'grafana-service-account-token',
+      name: 'Grafana Service Account Token',
+      description: 'Grafana service account token (glsa_).',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bglsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8}\b/g,
+      placeholder: 'GRAFANA_TOKEN',
+      priority: 85,
+      preserve: 'none',
+      examples: [grafanaExample],
+    },
+    {
+      id: 'postman-api-key',
+      name: 'Postman API Key',
+      description: 'Postman API key (PMAK-).',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bPMAK-[A-Fa-f0-9]{24}-[A-Fa-f0-9]{34}\b/g,
+      placeholder: 'POSTMAN_API_KEY',
+      priority: 85,
+      preserve: 'none',
+      examples: [postmanExample],
     },
   ],
 }

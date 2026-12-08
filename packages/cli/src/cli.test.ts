@@ -86,11 +86,11 @@ describe('@maskrail/cli subprocess integration', () => {
   it('supports --version, --help, and rule-packs', async () => {
     const ver = await runCli(['--version'])
     expect(ver.code).toBe(0)
-    expect(ver.stdout.trim()).toBe('0.4.0')
+    expect(ver.stdout.trim()).toBe('0.5.0')
 
     const help = await runCli(['--help'])
     expect(help.code).toBe(0)
-    expect(help.stdout).toContain('MaskRail CLI v0.4.0')
+    expect(help.stdout).toContain('MaskRail CLI v0.5.0')
     expect(help.stdout).toContain('--stdin')
     expect(help.stdout).toContain('--fail-on-findings')
     expect(help.stdout).toContain('--dir')
@@ -103,7 +103,7 @@ describe('@maskrail/cli subprocess integration', () => {
     const parsed = JSON.parse(packs.stdout) as {
       rulePacks: Array<{ id: string; ruleCount: number; scope: string; regions: string[] }>
     }
-    expect(parsed.rulePacks.length).toBe(16)
+    expect(parsed.rulePacks.length).toBe(20)
     expect(parsed.rulePacks.some((p) => p.id === 'general' && p.scope === 'global')).toBe(true)
     expect(parsed.rulePacks.some((p) => p.id === 'china' && p.scope === 'regional' && p.regions.includes('CN'))).toBe(true)
   })

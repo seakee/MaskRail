@@ -17,7 +17,7 @@ export const zhRulePackLabels: Record<string, { name: string; description: strin
   },
   'dev-saas': {
     name: '开发与 SaaS',
-    description: 'GitLab、npm、PyPI、Linear、Datadog、SendGrid、Resend、Twilio 与 Shopify 凭据。',
+    description: 'GitLab、npm、PyPI、Linear、Datadog、SendGrid、Resend、Twilio、Shopify、PlanetScale、Neon、Grafana 与 Postman 凭据。',
   },
   cloud: {
     name: '云服务',
@@ -61,7 +61,23 @@ export const zhRulePackLabels: Record<string, { name: string; description: strin
   },
   'pii-eu-uk': {
     name: '欧盟与英国个人信息',
-    description: 'ISO 13616 MOD-97 校验的 IBAN 银行账号、英国 NINO 与带标签欧盟 VAT 税号。',
+    description: 'ISO 13616 MOD-97 校验的 IBAN、英国 NINO、欧盟 VAT、德国 Steuer-ID、法国 NIR 与西班牙 DNI/NIE。',
+  },
+  'pii-jp': {
+    name: '日本个人信息',
+    description: '带官方校验算法的日本个人番号（My Number）、法人番号 / 发票登记号与日本手机号。',
+  },
+  'pii-kr': {
+    name: '韩国个人信息',
+    description: '韩国居民/外国人登记号（RRN，含日期与校验位规则）、商业登记号（BRN）与韩国手机号。',
+  },
+  'pii-tw': {
+    name: '台湾个人信息',
+    description: '台湾身份证字号 / 居留证号（MOI 校验）、统一编号（财政部模 5 校验）与台湾手机号。',
+  },
+  'pii-latam': {
+    name: '巴西与拉美个人信息',
+    description: '带双模 11 校验位的巴西个人税号（CPF）与企业税号（CNPJ，兼容 2026 字母数字新制）。',
   },
 }
 

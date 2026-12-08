@@ -4,7 +4,7 @@ This document describes built-in detection coverage, conservative design boundar
 
 ## Built-in rule packs overview
 
-MaskRail currently ships with **16 built-in rule packs / 95 high-precision rules**, organized into **13 global security & secret packs (86 rules)** and **3 regional PII packs (9 rules)**:
+MaskRail currently ships with **20 built-in rule packs / 113 high-precision rules**, organized into **13 global security & secret packs (90 rules)** and **7 regional PII packs (23 rules)**:
 
 ### Global security & secret packs (enabled by default across all locales)
 
@@ -12,7 +12,7 @@ MaskRail currently ships with **16 built-in rule packs / 95 high-precision rules
 - `ai-api` (9): OpenAI, Anthropic / Claude, Gemini, OpenRouter, Hugging Face, Groq, Perplexity, Replicate, and xAI API keys.
 - `ai-tools` (3): Claude Code, Codex, MCP server tokens, AI tool session IDs, and MCP env secrets.
 - `github` (1): GitHub personal access tokens (PAT), fine-grained tokens, and OAuth token formats.
-- `dev-saas` (10): GitLab (PAT/Deploy/Runner/Job), npm, PyPI, Linear, Datadog, SendGrid, Resend, Twilio (Account SID & Auth Token), and Shopify access tokens.
+- `dev-saas` (14): GitLab (PAT/Deploy/Runner/Job), npm, PyPI, Linear, Datadog, SendGrid, Resend, Twilio (Account SID & Auth Token), Shopify, PlanetScale (`pscale_tkn_`), Neon (`napi_`), Grafana (`glsa_`), and Postman (`PMAK-`) access tokens.
 - `cloud` (17): AWS access keys and secret/session tokens, Azure Storage connection strings, Google service account private keys and emails, S3 URLs, Cloudflare API tokens/keys, Alibaba Cloud AccessKey ID/Secret, Tencent Cloud SecretId/SecretKey, Supabase, Vercel, DigitalOcean, HashiCorp Vault, and Doppler tokens.
 - `payments` (4): Stripe secret, restricted, publishable, and webhook signing (`whsec_`) keys, plus Luhn-valid payment card numbers (preserving the last four digits).
 - `docker` (2): database URLs and Redis URLs.
@@ -24,16 +24,22 @@ MaskRail currently ships with **16 built-in rule packs / 95 high-precision rules
 
 ### Regional PII packs (enabled by default based on UI locale or region)
 
-- `china` (4, `CN` / `zh-CN`): mainland China 11-digit mobile numbers (strict boundary guards), GB 11643-1999 checksum-validated resident ID cards, GB 32100-2015 checksum-validated Unified Social Credit Codes (USCC), and context-labeled passport numbers.
-- `pii-us` (2, `US` / `en`): US Social Security Numbers validated against SSA area/group/serial exclusions, and North American phone numbers.
-- `pii-eu-uk` (3, `EU`, `UK` / `en`, `de`, `fr`, etc.): ISO 13616 length and MOD-97 checksum-validated IBANs, HMRC-prefix-validated UK National Insurance Numbers (NINO), and context-labeled EU VAT IDs.
+- `china` (4, `CN` / `zh-CN`, `zh-Hans`, `zh`): mainland China 11-digit mobile numbers (strict boundary guards), GB 11643-1999 checksum-validated resident ID cards, GB 32100-2015 checksum-validated Unified Social Credit Codes (USCC), and context-labeled passport numbers.
+- `pii-us` (2, `US` / `en-US`, `en`): US Social Security Numbers validated against SSA area/group/serial exclusions, and North American phone numbers.
+- `pii-eu-uk` (6, `EU`, `UK` / `en-GB`, `en`, `de`, `fr`, `es`, `it`, `nl`, `pt`): ISO 13616 length and MOD-97 checksum-validated IBANs, HMRC-prefix-validated UK National Insurance Numbers (NINO), context-labeled EU VAT IDs, context-labeled German Steuer-IDs (ISO 7064 MOD 11,10 & BZSt frequency rules), 15-character French NIR numbers (Corsica `2A`/`2B` & MOD-97 key), and uppercase Spanish DNI/NIE identifiers (MOD-23 control letter).
+- `pii-jp` (3, `JP` / `ja`, `ja-JP`): context-labeled 12-digit Japan My Numbers (official mod-11 check digit), context-labeled 13-digit Japan Corporate / `T`-prefixed Invoice Registration Numbers (NTA mod-9 check digit), and `070`/`080`/`090` mobile phone numbers.
+- `pii-kr` (3, `KR` / `ko`, `ko-KR`): South Korea Resident / Foreigner Registration Numbers (Gregorian birth date validation; pre-2020 native/foreigner checksum when unlabeled, post-Oct-2020 random numbers supported when labeled), hyphenated or labeled 10-digit Business Registration Numbers (NTS checksum), and `010` mobile phone numbers.
+- `pii-tw` (3, `TW` / `zh-TW`, `zh-HK`, `zh-MO`, `zh-Hant`): Taiwan National ID & new/legacy ARC numbers (MOI irregular letter table mod-10 checksum), context-labeled 8-digit Unified Business Numbers (MOF 2023 mod-5 checksum with 7th-digit `7` rule), and `09XX` mobile phone numbers.
+- `pii-latam` (2, `BR` / `pt-BR`): formatted or labeled 11-digit Brazil CPF and 14-character Brazil CNPJ (dual mod-11 check digits, including the 2026 alphanumeric CNPJ format).
 
 ## Locale & region default adaptation
 
 To keep out-of-the-box detection accurate while preventing cross-locale false positives, MaskRail adapts default regional PII packs automatically:
 
-- **English UI (`en`)**: enables all 13 global packs + `pii-us` + `pii-eu-uk` by default (preventing bare 11-digit IDs in English logs from matching China mobile numbers); `china` remains one click away in the rule panel.
-- **Chinese UI (`zh-CN`)**: enables all 13 global packs + `china` by default; `pii-us` and `pii-eu-uk` remain one click away.
+- **English UI (`en`)**: enables all 13 global packs + `pii-us` + `pii-eu-uk` by default (preventing bare numeric IDs in English logs from matching East Asian phone patterns); all other regional packs remain one click away in the rule panel.
+- **Simplified Chinese (`zh-CN` / `zh-Hans`)**: enables all 13 global packs + `china` by default.
+- **Traditional Chinese (`zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant-*`)**: resolves via longest BCP 47 subtag prefix to `pii-tw` (`TW`) without pulling Mainland `china`.
+- **Japanese / Korean / Brazilian Portuguese (`ja` / `ko` / `pt-BR`)**: enable `pii-jp`, `pii-kr`, and `pii-latam` respectively; bare `pt` / `pt-PT` and `de`/`fr`/`es`/`en-GB` resolve to `pii-eu-uk`.
 - **CLI / MCP**: when `--packs` / `rulePackIds` is omitted, MaskRail resolves defaults from `--locale` / `--region` (or system `LC_ALL` / `LANG`); explicit `--packs` / `rulePackIds` always overrides locale/region defaults.
 
 ## Core sensitive types and rule mapping
@@ -43,7 +49,7 @@ To keep out-of-the-box detection accurate while preventing cross-locale false po
 - **Private keys and infrastructure configs**: covered by PEM private key blocks, Google service account key fields, `kubernetes` Secret manifests and kubeconfig credentials, `.env` secret lines, and `.npmrc` auth tokens.
 - **Database URLs and webhooks**: covered by the `docker` and `webhook` packs.
 - **Network and host context**: covered by `ipv4`, `private-ipv4`, `url-with-query`, OAuth callback URLs, Nginx sensitive query parameters, and common macOS, Linux, and Windows user file paths.
-- **Structured identity and payment fields**: covered by `email`, regional PII packs (`china`, `pii-us`, `pii-eu-uk` with GB 11643 / GB 32100 / ISO 13616 MOD-97 / SSA / HMRC validation), and Luhn-validated `payment-card-number`.
+- **Structured identity and payment fields**: covered by `email`, 7 regional PII packs (`china`, `pii-us`, `pii-eu-uk`, `pii-jp`, `pii-kr`, `pii-tw`, `pii-latam` with statutory checksum validation and higher priority than payment cards for 13–19 digit IDs), and Luhn-validated `payment-card-number`.
 
 ## Conservative choices and boundaries
 

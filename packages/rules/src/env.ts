@@ -1,4 +1,5 @@
 import type { RulePack } from '@maskrail/core'
+import { isRedactedPlaceholderValue, stripMatchingQuotes } from './redaction-guards.js'
 
 export const envPack: RulePack = {
   id: 'env',
@@ -16,6 +17,22 @@ export const envPack: RulePack = {
       pattern: /(^|\n)[A-Z0-9_.-]*(?:PASSWORD|PASSWD|API_?KEY|SECRET|TOKEN|PRIVATE_?KEY)[A-Z0-9_.-]*\s*=\s*(?:"(?:\\.|[^"\\\r\n])+"|'[^'\r\n]+'|[^\s#]+)/gi,
       placeholder: 'ENV_SECRET',
       priority: 25,
+      validate: (value, input, match) => {
+        const eqIndex = value.indexOf('=')
+        if (eqIndex === -1) return false
+        const rhs = value.slice(eqIndex + 1)
+        if (isRedactedPlaceholderValue(rhs)) {
+          return false
+        }
+        const trimmedRhs = stripMatchingQuotes(rhs)
+        if (
+          /^(?:Bearer|Basic|Token|Digest)$/i.test(trimmedRhs) &&
+          /^[ \t]+\[REDACTED_[A-Z0-9_]+\](?=[ \t]*(?:#|\r|\n|$))/.test(input.slice(match.index + value.length))
+        ) {
+          return false
+        }
+        return true
+      },
       preserve: 'structure',
       examples: ['DATABASE_PASSWORD=hunter2'],
     },

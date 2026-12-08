@@ -119,7 +119,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const byId = new Map(responses.map((r) => [r.id, r]))
     expect(byId.get(1)?.result).toMatchObject({
       protocolVersion: '2024-11-05',
-      serverInfo: { name: 'maskrail-mcp', version: '0.4.0' },
+      serverInfo: { name: 'maskrail-mcp', version: '0.5.0' },
     })
     expect(byId.get(2)?.result).toEqual({})
 
@@ -238,7 +238,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const packsPayload = readToolJson<{
       rulePacks: Array<{ id: string; scope: string; regions: string[] }>
     }>(byId.get(4))
-    expect(packsPayload.rulePacks.length).toBe(16)
+    expect(packsPayload.rulePacks.length).toBe(20)
     expect(packsPayload.rulePacks.some((p) => p.id === 'pii-us' && p.scope === 'regional' && p.regions.includes('US'))).toBe(true)
 
     // Unknown RPC method returns JSON-RPC -32601

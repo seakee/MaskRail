@@ -229,7 +229,7 @@ describe('local file allowed roots, single-read, multi-level dirs, and atomic wr
     expect(multiRegion.findings.some((f) => f.ruleId === 'us-ssn')).toBe(true)
 
     const { rulePacks } = await listRulePacks()
-    expect(rulePacks.length).toBe(16)
+    expect(rulePacks.length).toBe(20)
     const chinaPack = rulePacks.find((p) => p.id === 'china')
     expect(chinaPack).toMatchObject({ scope: 'regional', regions: ['CN'] })
   })

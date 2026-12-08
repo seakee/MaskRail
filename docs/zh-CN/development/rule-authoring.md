@@ -42,9 +42,9 @@ export type RulePack = {
 ## 内置规则包
 
 - **全球通用规则包（13 组）**：`general`、`ai-api`、`ai-tools`、`github`、`dev-saas`、`cloud`、`payments`、`docker`、`kubernetes`、`nginx`、`env`、`web`、`webhook`。
-- **区域化 PII 规则包（3 组）**：`china`（`CN` / `zh-CN`）、`pii-us`（`US` / `en`）、`pii-eu-uk`（`EU`、`UK` / `en`、`de`、`fr` 等）。
+- **区域化 PII 规则包（7 组）**：`china`（`CN` / `zh-CN`）、`pii-us`（`US` / `en-US`、`en`）、`pii-eu-uk`（`EU`、`UK` / `en-GB`、`en`、`de`、`fr`、`es`、`pt` 等）、`pii-jp`（`JP` / `ja`）、`pii-kr`（`KR` / `ko`）、`pii-tw`（`TW` / `zh-Hant`、`zh-TW`、`zh-HK`、`zh-MO`）、`pii-latam`（`BR` / `pt-BR`）。
 
-完整 16 组规则包 / 95 条规则清单及语言区域默认适配规则见 [规则覆盖](./rule-coverage.md)。
+完整 20 组规则包 / 113 条规则清单及语言区域默认适配规则见 [规则覆盖](./rule-coverage.md)。
 ## 风险等级
 
 - `high`：密钥凭据、访问令牌、Cookie、私钥块、数据库连接地址、Webhook 地址。

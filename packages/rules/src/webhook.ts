@@ -55,6 +55,7 @@ export const webhookPack: RulePack = {
       category: 'credential',
       pattern: /\b\d{5,}:AA[A-Za-z0-9_-]{20,}\b/g,
       placeholder: 'TELEGRAM_BOT_TOKEN',
+      priority: 75,
       preserve: 'none',
       examples: [telegramBotTokenExample],
     },

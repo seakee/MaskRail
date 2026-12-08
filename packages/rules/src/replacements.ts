@@ -15,7 +15,7 @@ function token(placeholder: string, index: number) {
 }
 
 function replaceAssignedValue(value: string, replacement: string) {
-  return value.replace(/([:=]\s*["']?)([^"'\s,}#;]+)(["']?)/, `$1${replacement}$3`)
+  return value.replace(/([:=：]\s*["']?)([^"'\s,}#;]+)(["']?)/, `$1${replacement}$3`)
 }
 
 function replaceQuotedField(value: string, replacement: string) {
@@ -74,7 +74,17 @@ const replacements: Record<string, Replacement> = {
     value.replace(/(^\s*[A-Za-z0-9_.-]+\s*:\s*)([A-Za-z0-9+/=]{12,})/m, `$1${token('KUBERNETES_SECRET_DATA', index)}`),
   'aws-access-key-id': (value, index) =>
     /^(AKIA|ASIA)/.test(value) ? `${value.slice(0, 4)}[REDACTED_AWS_ACCESS_KEY_ID_${index}]` : value,
-  'url-with-query': (value, index) => value.replace(/\?.+$/, `?[REDACTED_QUERY_${index}]`),
+  'url-with-query': (value, index) => {
+    let next = value.replace(
+      /^(https?:\/\/)[^\s"'<>,;()@/?:]+:[^\s"'<>,;()@/?]+@/i,
+      `$1${token('URL_CREDENTIALS', index)}@`,
+    )
+    const queryIndex = next.indexOf('?')
+    if (queryIndex !== -1 && !/^\[REDACTED_[A-Z0-9_]+\]$/.test(next.slice(queryIndex + 1))) {
+      next = `${next.slice(0, queryIndex)}?${token('QUERY', index)}`
+    }
+    return next
+  },
   'nginx-request-target-query': (value, index) =>
     value.replace(/(\s+\S+?)\?([^\s]+)/, `$1?[REDACTED_QUERY_${index}]`),
   'account-id': (value, index) =>
@@ -110,6 +120,25 @@ const replacements: Record<string, Replacement> = {
   'ai-tool-session-id': assigned('AI_TOOL_SESSION_ID'),
   'mcp-config-command-env': assigned('MCP_ENV_SECRET'),
   'payment-card-number': (value, index) => `[REDACTED_CARD_${index}_LAST4_${digitsOnly(value).slice(-4)}]`,
+  'jp-my-number': (value, index) =>
+    value.replace(/(\d{4}[- ]?\d{4}[- ]?\d{4})(["']?)$/, `${token('JP_MY_NUMBER', index)}$2`),
+  'jp-corporate-number': (value, index) =>
+    value.replace(/([Tt]?\d(?:[- ]?\d){12})(["']?)$/, `${token('JP_CORPORATE_NUMBER', index)}$2`),
+  'kr-rrn': (value, index) =>
+    value.replace(/(\d{6}[- ]?[1-8]\d{6})(["']?)$/, `${token('KR_RRN', index)}$2`),
+  'kr-brn': (value, index) =>
+    value.replace(/(\d{3}[- ]?\d{2}[- ]?\d{5})(["']?)$/, `${token('KR_BRN', index)}$2`),
+  'tw-ubn': (value, index) =>
+    value.replace(/(\d{4}[- ]?\d{4})(["']?)$/, `${token('TW_UBN', index)}$2`),
+  'de-steuer-id': (value, index) =>
+    value.replace(/(\d(?:[- ]?\d){10})(["']?)$/, `${token('DE_STEUER_ID', index)}$2`),
+  'br-cpf': (value, index) =>
+    value.replace(/(\d{3}\.?\d{3}\.?\d{3}-?\d{2})(["']?)$/, `${token('BR_CPF', index)}$2`),
+  'br-cnpj': (value, index) =>
+    value.replace(
+      /([A-Za-z0-9]{2}\.?[A-Za-z0-9]{3}\.?[A-Za-z0-9]{3}\/?[A-Za-z0-9]{4}-?\d{2})(["']?)$/,
+      `${token('BR_CNPJ', index)}$2`,
+    ),
 }
 
 export function withRuleReplacements(pack: RulePack): RulePack {

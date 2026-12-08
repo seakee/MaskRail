@@ -1,5 +1,12 @@
 import type { RulePack } from '@maskrail/core'
-import { IBAN_LENGTHS, ibanCheck, ukNinoCheck } from './validators.js'
+import {
+  IBAN_LENGTHS,
+  deSteuerIdCheck,
+  esDniNieCheck,
+  frNirCheck,
+  ibanCheck,
+  ukNinoCheck,
+} from './validators.js'
 
 function buildIbanPattern(): RegExp {
   const byLength = new Map<number, string[]>()
@@ -25,12 +32,13 @@ const ibanPattern = buildIbanPattern()
 export const piiEuUkPack: RulePack = {
   id: 'pii-eu-uk',
   name: 'EU & UK PII',
-  description: 'European & UK identifiers (checksummed IBAN, UK NINO, and labeled EU VAT numbers).',
+  description:
+    'European & UK identifiers (checksummed IBAN, UK NINO, EU VAT, German Steuer-ID, French NIR, and Spanish DNI/NIE).',
   defaultEnabled: true,
   scope: 'regional',
   regions: ['EU', 'UK'],
-  locales: ['en-GB', 'en', 'de', 'fr', 'es', 'it', 'nl'],
-  examples: ['DE89 3704 0044 0532 0130 00', 'JX 12 34 56 C'],
+  locales: ['en-GB', 'en', 'de', 'fr', 'es', 'it', 'nl', 'pt'],
+  examples: ['DE89 3704 0044 0532 0130 00', 'JX 12 34 56 C', 'Steuer-ID: 86 095 742 719'],
   rules: [
     {
       id: 'iban',
@@ -64,11 +72,55 @@ export const piiEuUkPack: RulePack = {
       description: 'Context-labeled European Union VAT identification number.',
       risk: 'medium',
       category: 'identity',
-      pattern: /\b(?:vat(?:[_-]?id|[_-]?no|[_-]?number)?|tax[_-]?id)\b\s*[:=]\s*["']?(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)[A-Z0-9]{8,12}(?![\dA-Za-z_])["']?/gi,
+      pattern:
+        /["']?\b(?:vat(?:[_-]?id|[_-]?no|[_-]?number)?|tax[_-]?id)\b["']?[ \t]*[:=：][ \t]*["']?(?:AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)[A-Z0-9]{8,12}(?![\dA-Za-z_])["']?/gi,
       placeholder: 'EU_VAT_ID',
       priority: 40,
       preserve: 'structure',
       examples: ['vat_id=DE123456789', 'tax_id: "FR12345678901"'],
+    },
+    {
+      id: 'de-steuer-id',
+      name: 'German Steuer-ID',
+      description:
+        'Context-labeled 11-digit German tax identification number (Steuerliche Identifikationsnummer) validated via ISO 7064 MOD 11,10 and BZSt frequency rules.',
+      risk: 'high',
+      category: 'identity',
+      pattern:
+        /["']?\b(?:Steuer(?:liche)?[- ]?(?:Identifikationsnummer|ID|IdNr)|Identifikationsnummer|IdNr|tax[_ -]?id)\b(?:["']?[ \t]*[:=：][ \t]*|[ \t]+)["']?(\d(?:[- ]?\d){10})(?![\dA-Za-z_]|-\d)["']?/gi,
+      placeholder: 'DE_STEUER_ID',
+      priority: 55,
+      validate: (_value, _input, match) => deSteuerIdCheck(match?.[1] ?? _value),
+      preserve: 'structure',
+      examples: ['Steuer-ID: 86 095 742 719', 'IdNr=12345671813'],
+    },
+    {
+      id: 'fr-nir',
+      name: 'French NIR (Social Security Number)',
+      description:
+        'French 15-character INSEE Social Security Number (including Corsica 2A/2B) validated via MOD-97 key.',
+      risk: 'high',
+      category: 'identity',
+      pattern:
+        /(?<![\dA-Za-z_+-])[12][ -]?\d{2}[ -]?(?:0[1-9]|1[0-2]|20|[3-9]\d)[ -]?(?:\d{2}|2[AB])[ -]?\d{3}[ -]?\d{3}[ -]?\d{2}(?![\dA-Za-z_]|-\d)/g,
+      placeholder: 'FR_NIR',
+      priority: 55,
+      validate: frNirCheck,
+      preserve: 'none',
+      examples: ['1 85 05 78 006 084 91', '1 85 05 2A 006 084 35'],
+    },
+    {
+      id: 'es-dni-nie',
+      name: 'Spanish DNI / NIE',
+      description: 'Uppercase Spanish DNI or NIE validated via official MOD-23 control letter.',
+      risk: 'high',
+      category: 'identity',
+      pattern: /\b(?:[XYZ]-?\d{7}|\d{8})-?[A-Z]\b/g,
+      placeholder: 'ES_DNI_NIE',
+      priority: 55,
+      validate: esDniNieCheck,
+      preserve: 'none',
+      examples: ['12345678Z', 'X1234567L'],
     },
   ],
 }

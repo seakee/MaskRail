@@ -1,4 +1,9 @@
 import type { RulePack } from '@maskrail/core'
+import {
+  isDomainInsideRedactedSpan,
+  isInsideRedactedUrlBase,
+  isRedactedPlaceholderValue,
+} from './redaction-guards.js'
 
 export const generalPack: RulePack = {
   id: 'general',
@@ -13,9 +18,15 @@ export const generalPack: RulePack = {
       description: 'HTTP Authorization header with credentials.',
       risk: 'high',
       category: 'credential',
-      pattern: /Authorization\s*:\s*[^\n\r]+/gi,
+      pattern:
+        /(?:(?<=")Authorization\s*:\s*[^"\n\r]+|(?<=')Authorization\s*:\s*[^'\n\r]+|(?<!["'])Authorization\s*:\s*(?:[^\n\r"']|"[^"\n\r]*"|'[^'\n\r]*')+)/gi,
       placeholder: 'AUTHORIZATION',
       priority: 90,
+      validate: (value) => {
+        const colonIndex = value.indexOf(':')
+        if (colonIndex === -1) return false
+        return !isRedactedPlaceholderValue(value.slice(colonIndex + 1))
+      },
       preserve: 'structure',
       examples: ['Authorization: Bearer abc.def.ghi'],
     },
@@ -61,9 +72,15 @@ export const generalPack: RulePack = {
       description: 'HTTP Cookie header.',
       risk: 'high',
       category: 'credential',
-      pattern: /(?:Set-)?Cookie\s*:\s*[^\n\r]+/gi,
+      pattern:
+        /(?:(?<=")(?:Set-)?Cookie\s*:\s*[^"\n\r]+|(?<=')(?:Set-)?Cookie\s*:\s*[^'\n\r]+|(?<!["'])(?:Set-)?Cookie\s*:\s*(?:[^\n\r"']|"[^"\n\r]*"|'[^'\n\r]*')+)/gi,
       placeholder: 'COOKIE',
       priority: 90,
+      validate: (value) => {
+        const colonIndex = value.indexOf(':')
+        if (colonIndex === -1) return false
+        return !isRedactedPlaceholderValue(value.slice(colonIndex + 1))
+      },
       preserve: 'structure',
       examples: ['Cookie: session=abc123; token=secret456'],
     },
@@ -134,6 +151,7 @@ export const generalPack: RulePack = {
       category: 'network',
       pattern: /\b(?:(?:10|127)\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])|192\.168)\.\d{1,3}\.\d{1,3}\b/g,
       placeholder: 'IP',
+      validate: (value, input, match) => !isInsideRedactedUrlBase(value, input, match),
       preserve: 'structure',
       examples: ['192.168.1.23'],
     },
@@ -145,6 +163,7 @@ export const generalPack: RulePack = {
       category: 'network',
       pattern: /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g,
       placeholder: 'IP',
+      validate: (value, input, match) => !isInsideRedactedUrlBase(value, input, match),
       preserve: 'structure',
       examples: ['203.0.113.10'],
     },
@@ -154,19 +173,30 @@ export const generalPack: RulePack = {
       description: 'Local file path that may include usernames or project names.',
       risk: 'medium',
       category: 'system',
-      pattern: /(?:\/Users\/[^\s:'")]+|\/home\/[^\s:'")]+|[A-Z]:\\Users\\[^\s:'")]+)/g,
+      pattern: /(?:\/Users\/[^/\s:'",;<>|)]+|\/home\/[^/\s:'",;<>|)]+|[A-Z]:\\Users\\[^\\\s:'",;<>|)]+)/g,
       placeholder: 'PATH',
+      validate: (value) => !/^(?:\/(?:Users|home)\/|[A-Za-z]:\\Users\\)\[USER\]$/.test(value),
       preserve: 'structure',
       examples: ['/Users/john/project/app'],
     },
     {
       id: 'url-with-query',
       name: 'URL with Query String',
-      description: 'URL containing query parameters that may include secrets.',
+      description: 'URL containing query parameters or HTTP userinfo credentials that may include secrets.',
       risk: 'medium',
       category: 'network',
-      pattern: /https?:\/\/[^\s"'<>]+\?[^\s"'<>]+/gi,
+      pattern:
+        /https?:\/\/(?:[^\s"'<>,;()@/?:]+:[^\s"'<>,;()@/?]+@[^\s"'<>,;()?]+(?:\?[^\s"'<>)]+)?|[^\s"'<>,;()?]+\?[^\s"'<>)]+)/gi,
       placeholder: 'URL_QUERY',
+      validate: (value) => {
+        const hasUnredactedUserinfo =
+          /^https?:\/\/[^\s"'<>,;()@/?:]+:[^\s"'<>,;()@/?]+@/i.test(value)
+        const queryIndex = value.indexOf('?')
+        const hasUnredactedQuery =
+          queryIndex !== -1 &&
+          !/^\[REDACTED_[A-Z0-9_]+\]$/.test(value.slice(queryIndex + 1))
+        return hasUnredactedUserinfo || hasUnredactedQuery
+      },
       preserve: 'structure',
       examples: ['https://example.com/callback?token=abc123'],
     },
@@ -189,6 +219,7 @@ export const generalPack: RulePack = {
       category: 'network',
       pattern: /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|io|dev|cn|app|cloud|local)\b/gi,
       placeholder: 'DOMAIN',
+      validate: (value, input, match) => !isDomainInsideRedactedSpan(value, input, match),
       preserve: 'none',
       examples: ['api.example.com'],
     },
@@ -211,6 +242,7 @@ export const generalPack: RulePack = {
       category: 'metadata',
       pattern: /\bv?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?\b/g,
       placeholder: 'VERSION',
+      validate: (value, input, match) => !isInsideRedactedUrlBase(value, input, match),
       preserve: 'none',
       examples: ['v1.2.3'],
     },

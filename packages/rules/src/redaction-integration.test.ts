@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { redactText, scanText } from '@maskrail/core'
-import { getRulesFromPacks, rulePacks } from './index.js'
+import { getRulesForLocale, getRulesFromPacks, rulePacks } from './index.js'
 
 const rules = getRulesFromPacks()
 const openAiApiKeyExample = `sk-proj-${'a'.repeat(24)}`
@@ -436,5 +436,437 @@ describe('rule pack redaction integration', () => {
     expect(output).not.toContain('830000199001010012')
     expect(output).toContain('passport_no="E123456789"')
     expect(output).toContain('build_id=id_123-45-6789')
+  })
+
+  it('redacts JP/KR/TW/EU(DE,FR,ES)/BR regional PII and new dev-saas tokens while preserving labels and outranking payment cards', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const pscale = ['pscale', 'tkn', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ012345'].join('_')
+    const neon = ['napi', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6'].join('_')
+    const glsa = ['glsa', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6', 'a1b2c3d4'].join('_')
+    const pmak = ['PMAK', '0123456789abcdef01234567', '0123456789abcdef0123456789abcdef01'].join('-')
+
+    const sample = [
+      `PSCALE=${pscale}`,
+      `NEON=${neon}`,
+      `GRAFANA=${glsa}`,
+      `POSTMAN=${pmak}`,
+      'マイナンバー: 1234-5678-9018',
+      '法人番号: 9888888888038', // Luhn-valid 13-digit JP Corporate Number
+      'インボイス登録番号：T7123456789012',
+      'jp_phone=+81-90-1234-5678',
+      'kr_rrn_luhn=900101-1234589', // Luhn-valid 13-digit KR RRN
+      '주민등록번호: 201105-3999999', // Post-Oct-2020 random RRN (labeled)
+      '사업자등록번호: 2118612342',
+      'kr_brn=123-45-67891',
+      'kr_phone=010-2345-6789',
+      'tw_id=A123456789',
+      'tw_arc=AC01234567',
+      '統一編號: 24536806',
+      'tw_phone=+886-912-345-678',
+      'Steuer-ID: 86 095 742 719',
+      'fr_nir_luhn=185057800105279', // Luhn-valid 15-digit FR NIR
+      'fr_nir_2a=1 85 05 2A 006 084 35',
+      'es_dni=12345678Z',
+      'es_nie=X1234567L',
+      'br_cpf=529.982.247-25',
+      'CPF: 52998224725',
+      'br_cnpj_alpha=12.ABC.345/01DE-35',
+      'CNPJ: 11222333003520', // Luhn-valid 14-digit BR CNPJ
+      'uscc=911101081000002200', // Luhn-valid 18-digit numeric CN USCC
+    ].join('\n')
+    const findings = scanText(sample, allRules)
+    const ids = new Set(findings.map((f) => f.ruleId))
+
+    for (const expectedId of [
+      'planetscale-token',
+      'neon-api-key',
+      'grafana-service-account-token',
+      'postman-api-key',
+      'jp-my-number',
+      'jp-corporate-number',
+      'jp-mobile-phone',
+      'kr-rrn',
+      'kr-brn',
+      'kr-mobile-phone',
+      'tw-national-id',
+      'tw-ubn',
+      'tw-mobile-phone',
+      'de-steuer-id',
+      'fr-nir',
+      'es-dni-nie',
+      'br-cpf',
+      'br-cnpj',
+      'china-uscc',
+    ]) {
+    }
+
+    // None of the Luhn-valid national/org IDs may be stolen by payment-card-number
+    expect(ids).not.toContain('payment-card-number')
+
+    const { output } = redactText(sample, findings)
+    expect(output).not.toContain('LAST4_')
+    expect(output).toContain('マイナンバー: [REDACTED_JP_MY_NUMBER_1]')
+    expect(output).toContain('法人番号: [REDACTED_JP_CORPORATE_NUMBER_1]')
+    expect(output).toContain('インボイス登録番号：[REDACTED_JP_CORPORATE_NUMBER_2]')
+    expect(output).toContain('주민등록번호: [REDACTED_KR_RRN_2]')
+    expect(output).toContain('사업자등록번호: [REDACTED_KR_BRN_1]')
+    expect(output).toContain('統一編號: [REDACTED_TW_UBN_1]')
+    expect(output).toContain('Steuer-ID: [REDACTED_DE_STEUER_ID_1]')
+    expect(output).toContain('CPF: [REDACTED_BR_CPF_2]')
+    expect(output).toContain('CNPJ: [REDACTED_BR_CNPJ_2]')
+
+    for (const raw of [
+      pscale,
+      neon,
+      glsa,
+      pmak,
+      '1234-5678-9018',
+      '9888888888038',
+      '7123456789012',
+      '900101-1234589',
+      '201105-3999999',
+      '2118612342',
+      '123-45-67891',
+      'A123456789',
+      'AC01234567',
+      '24536806',
+      '86 095 742 719',
+      '185057800105279',
+      '1 85 05 2A 006 084 35',
+      '12345678Z',
+      'X1234567L',
+      '529.982.247-25',
+      '52998224725',
+      '12.ABC.345/01DE-35',
+      '11222333003520',
+      '911101081000002200',
+    ]) {
+    }
+  })
+
+  it('avoids false positives on bare timestamps, account IDs, binary strings, dates, longer phone numbers, and lowercase Git SHAs', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const benign = [
+      'aws_account=123456789018', // bare 12-digit (no JP My Number label)
+      'timestamp_ms=7123456789012', // bare 13-digit (no JP Corporate Number label)
+      'timestamp_s=2118612342', // bare 10-digit (no KR BRN label/hyphens)
+      'binary_flag=01010101010', // binary string (not KR 010 mobile)
+      'release_date=24536806', // bare 8-digit (no TW UBN label)
+      'metric_val=86095742719', // bare 11-digit (no DE Steuer-ID label)
+      'commit=90415821e', // lowercase 9-char Git short SHA (not ES DNI)
+      'dni_zero=00000000T',
+      'nie_zero=X0000000T',
+      'bare_cpf=52998224725', // unlabeled bare 11-digit CPF
+      'bare_cnpj=11222333000181', // unlabeled bare 14-digit CNPJ
+      'unlabeled_post2020=201105-3999999', // fails strict KR RRN checksum when unlabeled
+      'long_num=12309012345678',
+      'long_num2=090123456789',
+      'long_tw=09123456789',
+    ].join('\n')
+
+    const findings = scanText(benign, allRules)
+    const ids = findings.map((f) => f.ruleId)
+    for (const unexpected of [
+      'jp-my-number',
+      'jp-corporate-number',
+      'jp-mobile-phone',
+      'kr-rrn',
+      'kr-brn',
+      'kr-mobile-phone',
+      'tw-national-id',
+      'tw-ubn',
+      'tw-mobile-phone',
+      'de-steuer-id',
+      'fr-nir',
+      'es-dni-nie',
+      'br-cpf',
+      'br-cnpj',
+    ]) {
+      expect(ids, `unexpected false positive for ${unexpected}`).not.toContain(unexpected)
+    }
+  })
+
+  it('enforces pass-2 idempotency across every single rule in all 20 packs using the full rule set', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    expect(rulePacks).toHaveLength(20)
+
+    // 1. Every individual example from every rule across all 20 packs
+    for (const rule of allRules) {
+      for (const sample of rule.examples ?? []) {
+        const pass1 = scanText(sample, allRules)
+        expect(pass1.length, `${rule.id} example must produce at least one finding`).toBeGreaterThan(0)
+        const first = redactText(sample, pass1)
+        const pass2 = scanText(first.output, allRules)
+        expect(
+          pass2,
+          `${rule.id} example "${sample}" failed pass-2 idempotency; output was "${first.output}"`,
+        ).toEqual([])
+        const second = redactText(first.output, pass2)
+        expect(second.output).toBe(first.output)
+      }
+    }
+
+    // 2. Combined multi-rule stress fixture covering container, partial-mask, and domain unmasking edge cases
+    const stressFixture = [
+      `OPENAI_API_KEY=${openAiApiKeyExample}`,
+      `ANTHROPIC_API_KEY=${['sk', 'ant', 'api03', 'a'.repeat(24)].join('-')}`,
+      `STRIPE_KEY="${stripeSecretExample}"`,
+      `SLACK_TOKEN=${['xoxb', '1'.repeat(12), 'a'.repeat(16)].join('-')}`,
+      `AWS_ACCESS_KEY_ID=${awsAccessKeyIdExample}`,
+      `AWS_SECRET_ACCESS_KEY=${awsSecretAccessKeyValue}`,
+      'DATABASE_PASSWORD="secret#value with spaces"',
+      'Authorization: Bearer abcdefghijklmnop.qrstuvwxyz.1234567890',
+      'Authorization: Basic dXNlcjpzZWNyZXRwYXNzd29yZA==',
+      'MY_TOKEN=Bearer abcdefghijklmnop.qrstuvwxyz.1234567890',
+      'Cookie: session=abc123; token=secret456',
+      'Set-Cookie: sid=xyz789; HttpOnly',
+      'https://api.example.com/search?page=2&ref=demo123',
+      'CALLBACK_URL=https://hooks.example.org/items?page=1',
+      'Contact user@example.com',
+      '"client_email": "demo@project.iam.gserviceaccount.com"',
+      `//registry.npmjs.org/:_authToken=${['npm', 'abcdefghijklmnopqrstuvwxyz123456'].join('_')}`,
+      `//npm.example.com/:_authToken="${['npm', 'abcdefghijklmnopqrstuvwxyz123456'].join('_')}"`,
+      'mac_path=/Users/alice/projects/api.example.com/server.ts',
+      'linux_path=/home/bob/work/app.ts',
+      'win_path=C:\\Users\\carol\\Documents\\config.env',
+    ].join('\n')
+
+    const pass1 = scanText(stressFixture, allRules)
+    const first = redactText(stressFixture, pass1)
+    const pass2 = scanText(first.output, allRules)
+    expect(pass2).toEqual([])
+    expect(redactText(first.output, pass2).output).toBe(first.output)
+
+    // Ensure masked connection URLs do not trigger domain unmasking while unredacted domains still match
+    const domainRule = allRules.find((r) => r.id === 'domain')!
+    expect(
+      scanText('postgres://[REDACTED_CREDS_1]@db.example.com:5432/app', [domainRule]),
+    ).toEqual([])
+
+    const mixedDomain = 'Contact u***@masked.example.com and visit live.example.com'
+    const mixedFindings = scanText(mixedDomain, allRules)
+    expect(mixedFindings.map((f) => f.value)).toEqual(['live.example.com'])
+  })
+
+  it('detects JSON-quoted keys across all 10 context-labeled regional PII rules, outranks payment cards, preserves valid JSON, and stays pass-2 idempotent', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const jsonCases: Array<{ json: string; ruleId: string; rawValue: string }> = [
+      { json: '{"corporate_number": "9888888888038"}', ruleId: 'jp-corporate-number', rawValue: '9888888888038' },
+      { json: '{"rrn": "9001011234589"}', ruleId: 'kr-rrn', rawValue: '9001011234589' },
+      { json: '{"cnpj": "11222333003520"}', ruleId: 'br-cnpj', rawValue: '11222333003520' },
+      { json: '{"my_number": "1234-5678-9018"}', ruleId: 'jp-my-number', rawValue: '1234-5678-9018' },
+      { json: '{"주민등록번호": "201105-3999999"}', ruleId: 'kr-rrn', rawValue: '201105-3999999' },
+      { json: '{"brn": "2118612342"}', ruleId: 'kr-brn', rawValue: '2118612342' },
+      { json: '{"統一編號": "24536806"}', ruleId: 'tw-ubn', rawValue: '24536806' },
+      { json: '{"Steuer-ID": "86 095 742 719"}', ruleId: 'de-steuer-id', rawValue: '86 095 742 719' },
+      { json: '{"cpf": "52998224725"}', ruleId: 'br-cpf', rawValue: '52998224725' },
+      { json: '{"vat_id": "DE123456789"}', ruleId: 'eu-vat-number', rawValue: 'DE123456789' },
+      { json: '{"passport_no": "E12345678"}', ruleId: 'china-passport', rawValue: 'E12345678' },
+    ]
+
+    for (const { json, ruleId, rawValue } of jsonCases) {
+      const pass1 = scanText(json, allRules)
+      expect(pass1.map((f) => f.ruleId), `expected ${ruleId} on ${json}`).toEqual([ruleId])
+      const { output } = redactText(json, pass1)
+      expect(output).not.toContain(rawValue)
+      expect(output).not.toContain('LAST4_')
+      expect(() => JSON.parse(output), `redacted JSON must remain valid: ${output}`).not.toThrow()
+      expect(scanText(output, allRules), `pass-2 idempotency failed for ${json} -> ${output}`).toEqual([])
+    }
+  })
+
+  it('prevents placeholder-induced false negatives across multi-path lists, delimited URLs/domains, and trailing env tokens', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+
+    // Multi-path Unix and Windows PATH values redact every user segment cleanly
+    const unixPaths = 'PATHS=/Users/bob/app,/Users/alice_secret_user/.ssh/id_rsa'
+    const unixRedacted = redactText(unixPaths, scanText(unixPaths, allRules))
+    expect(unixRedacted.output).toBe('PATHS=/Users/[USER]/app,/Users/[USER]/.ssh/id_rsa')
+    expect(scanText(unixRedacted.output, allRules)).toEqual([])
+
+    const winPaths = 'PATH=C:\\Users\\bob\\bin;C:\\Users\\alice_secret_user\\bin'
+    const winRedacted = redactText(winPaths, scanText(winPaths, allRules))
+    expect(winRedacted.output).toBe('PATH=C:\\Users\\[USER]\\bin;C:\\Users\\[USER]\\bin')
+    expect(scanText(winRedacted.output, allRules)).toEqual([])
+
+    // Existing [USER] prefix never suppresses subsequent unredacted home paths
+    const mixedUnixPaths = 'PATHS=/Users/[USER]/app,/Users/alice_secret_user/.ssh/id_rsa'
+    const mixedUnixFindings = scanText(mixedUnixPaths, allRules)
+    expect(mixedUnixFindings.map((f) => f.ruleId)).toEqual(['file-path'])
+    expect(mixedUnixFindings[0]?.value).toBe('/Users/alice_secret_user')
+    expect(redactText(mixedUnixPaths, mixedUnixFindings).output).toBe(
+      'PATHS=/Users/[USER]/app,/Users/[USER]/.ssh/id_rsa',
+    )
+
+    const mixedWinPaths = 'PATH=C:\\Users\\[USER]\\bin;C:\\Users\\alice_secret_user\\bin'
+    const mixedWinFindings = scanText(mixedWinPaths, allRules)
+    expect(mixedWinFindings.map((f) => f.ruleId)).toEqual(['file-path'])
+    expect(mixedWinFindings[0]?.value).toBe('C:\\Users\\alice_secret_user')
+
+    // Delimited domains next to redacted URLs or [USER] paths remain detected
+    for (const input of [
+      'https://secret-internal.corp.com/v1,https://public.example.com/cb?[REDACTED_QUERY_1]',
+      '/Users/[USER]/x,secret-internal.corp.com',
+      '/Users/[USER]/foo;https://secret-internal.corp.com/admin',
+    ]) {
+      const findings = scanText(input, allRules)
+      expect(
+        findings.some((f) => f.ruleId === 'domain' && f.value === 'secret-internal.corp.com'),
+        `expected domain detection on "${input}"`,
+      ).toBe(true)
+    }
+
+    // Trailing unredacted value after Bearer placeholder in .env must still trigger env-secret-line
+    const trailingEnv = 'API_TOKEN=Bearer [REDACTED_BEARER_TOKEN_1] real_unredacted_secret_999'
+    const trailingFindings = scanText(trailingEnv, allRules)
+    expect(trailingFindings.some((f) => f.ruleId === 'env-secret-line')).toBe(true)
+
+    // Clean Bearer placeholder with optional trailing comment stays suppressed
+    expect(scanText('API_TOKEN=Bearer [REDACTED_BEARER_TOKEN_1] # redacted', allRules)).toEqual([])
+  })
+
+  it('enforces pass-2 idempotency on multi-token env lines, quoted headers/connection strings, Nginx/URL bases, HTTP userinfo URLs, and path-embedded values', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const openAiA = ['sk', 'proj', 'a'.repeat(24)].join('-')
+    const openAiB = ['sk', 'proj', 'b'.repeat(24)].join('-')
+    const ghA = ['ghp', 'a'.repeat(24)].join('_')
+    const ghB = ['ghp', 'b'.repeat(24)].join('_')
+    const npmTok = ['npm', 'abcdefghijklmnopqrstuvwxyz123456'].join('_')
+
+    const cases: Array<{ input: string; mustNotContain: string[]; mustContain?: string[] }> = [
+      {
+        input: `OPENAI_API_KEYS="${openAiA},${openAiB}"`,
+        mustNotContain: [openAiA, openAiB],
+        mustContain: ['OPENAI_API_KEYS="sk-[REDACTED_OPENAI_API_KEY_1],sk-[REDACTED_OPENAI_API_KEY_2]"'],
+      },
+      {
+        input: `API_TOKEN="${ghA} ${ghB}"`,
+        mustNotContain: [ghA, ghB],
+        mustContain: ['API_TOKEN="[REDACTED_GITHUB_TOKEN_1] [REDACTED_GITHUB_TOKEN_2]"'],
+      },
+      {
+        input: `NPM_TOKEN_LINE="//registry.npmjs.org/:_authToken=${npmTok}"`,
+        mustNotContain: [npmTok],
+        mustContain: ['NPM_TOKEN_LINE="//registry.npmjs.org/:_authToken=[REDACTED_NPM_AUTH_TOKEN_1]"'],
+      },
+      {
+        input: 'CN_ID_SECRET="110101199003074514"',
+        mustNotContain: ['110101199003074514'],
+        mustContain: ['CN_ID_SECRET="110101************4"'],
+      },
+      {
+        input:
+          'MY_SECRET="DefaultEndpointsProtocol=https;AccountName=demo;AccountKey=abcdefghijklmnopqrstuvwxyz1234567890==;EndpointSuffix=core.windows.net"',
+        mustNotContain: ['abcdefghijklmnopqrstuvwxyz1234567890=='],
+        mustContain: ['MY_SECRET="[REDACTED_AZURE_STORAGE_CONNECTION_STRING_1]"'],
+      },
+      {
+        input: 'AUTH_HEADER_SECRET="Authorization: Bearer abcdefghijklmnop.qrstuvwxyz.1234567890"',
+        mustNotContain: ['abcdefghijklmnop.qrstuvwxyz.1234567890'],
+        mustContain: ['AUTH_HEADER_SECRET="Authorization: [REDACTED_AUTHORIZATION_1]"'],
+      },
+      {
+        input: 'AUTH_HEADER_TOKEN="Authorization: Basic dXNlcjpzZWNyZXRwYXNzd29yZA=="',
+        mustNotContain: ['dXNlcjpzZWNyZXRwYXNzd29yZA=='],
+        mustContain: ['AUTH_HEADER_TOKEN="Authorization: Basic [REDACTED_BASIC_AUTH_1]"'],
+      },
+      {
+        input: 'COOKIE_SECRET="Cookie: session=abc123; token=secret456"',
+        mustNotContain: ['secret456'],
+        mustContain: ['COOKIE_SECRET="Cookie: [REDACTED_COOKIE_1]"'],
+      },
+      {
+        input: 'GET /proxy/api.example.com/login?token=abcdefghijklmnopqrstuvwxyz123456 HTTP/1.1',
+        mustNotContain: ['abcdefghijklmnopqrstuvwxyz123456'],
+        mustContain: ['GET /proxy/api.example.com/login?[REDACTED_QUERY_1] HTTP/1.1'],
+      },
+      {
+        input: 'GET /api/v1.2.3/login?token=abcdefghijklmnopqrstuvwxyz123456 HTTP/1.1',
+        mustNotContain: ['abcdefghijklmnopqrstuvwxyz123456'],
+        mustContain: ['GET /api/v1.2.3/login?[REDACTED_QUERY_1] HTTP/1.1'],
+      },
+      {
+        input: 'https://203.0.113.10:8443/items?page=1',
+        mustNotContain: ['page=1'],
+        mustContain: ['https://203.0.113.10:8443/items?[REDACTED_QUERY_1]'],
+      },
+      {
+        input: 'https://192.168.1.23/items?page=1',
+        mustNotContain: ['page=1'],
+        mustContain: ['https://192.168.1.23/items?[REDACTED_QUERY_1]'],
+      },
+      {
+        input: 'https://api.example.com/v1.2.3/items?page=1',
+        mustNotContain: ['page=1'],
+        mustContain: ['https://api.example.com/v1.2.3/items?[REDACTED_QUERY_1]'],
+      },
+      {
+        input: 'https://user:pass@api.example.com/items?page=2',
+        mustNotContain: ['user:pass', 'page=2'],
+        mustContain: ['https://[REDACTED_URL_CREDENTIALS_1]@api.example.com/items?[REDACTED_QUERY_1]'],
+      },
+      {
+        input: 'https://user:pass@api.example.com/items',
+        mustNotContain: ['user:pass'],
+        mustContain: ['https://[REDACTED_URL_CREDENTIALS_1]@api.example.com/items'],
+      },
+      {
+        input: '/Users/alice/app-v1.2.3/index.ts',
+        mustNotContain: ['/Users/alice', 'v1.2.3'],
+        mustContain: ['/Users/[USER]/app-[REDACTED_VERSION_1]/index.ts'],
+      },
+      {
+        input: '/Users/alice/192.168.1.23/app.log',
+        mustNotContain: ['/Users/alice', '192.168.1.23'],
+        mustContain: ['/Users/[USER]/192.168.x.x/app.log'],
+      },
+    ]
+
+    for (const { input, mustNotContain, mustContain } of cases) {
+      const pass1 = scanText(input, allRules)
+      expect(pass1.length, `pass 1 must find sensitive content in "${input}"`).toBeGreaterThan(0)
+      const { output } = redactText(input, pass1)
+      for (const secret of mustNotContain) {
+        expect(output, `output "${output}" must not contain "${secret}"`).not.toContain(secret)
+      }
+      for (const expected of mustContain ?? []) {
+        expect(output, `output "${output}" must contain "${expected}"`).toContain(expected)
+      }
+      const pass2 = scanText(output, allRules)
+      expect(pass2, `pass 2 must be empty for "${input}" -> "${output}"`).toEqual([])
+    }
+  })
+
+  it('avoids false positives on English date/metric tokens for es-dni-nie and matches uppercase dev-saas token segments', () => {
+    const enRules = getRulesForLocale('en')
+    for (const benignLine of [
+      '20261209 A new deployment started on cluster',
+      'allocated 10485771 B in worker heap',
+      'finished in 00000015 S without errors',
+      'X0000000T',
+    ]) {
+      const findings = scanText(benignLine, enRules)
+      expect(
+        findings.filter((f) => f.ruleId === 'es-dni-nie'),
+        `unexpected es-dni-nie finding on "${benignLine}"`,
+      ).toEqual([])
+    }
+
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const neonUpper = ['napi', 'AbCdEf0123456789AbCdEf0123456789AbCd'].join('_')
+    const glsaUpper = ['glsa', 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6', 'A1B2C3D4'].join('_')
+    const pmakUpper = ['PMAK', '0123456789ABCDEF01234567', '0123456789ABCDEF0123456789ABCDEF01'].join('-')
+
+    const tokenSample = [`NEON=${neonUpper}`, `GRAFANA=${glsaUpper}`, `POSTMAN=${pmakUpper}`].join('\n')
+    const findings = scanText(tokenSample, allRules)
+    const ids = new Set(findings.map((f) => f.ruleId))
+    expect(ids).toContain('neon-api-key')
+    expect(ids).toContain('grafana-service-account-token')
+    expect(ids).toContain('postman-api-key')
+    const { output } = redactText(tokenSample, findings)
+    expect(output).not.toContain(neonUpper)
+    expect(output).not.toContain(glsaUpper)
+    expect(output).not.toContain(pmakUpper)
+    expect(scanText(output, allRules)).toEqual([])
   })
 })

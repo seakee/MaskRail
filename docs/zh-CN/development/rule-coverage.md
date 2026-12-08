@@ -4,7 +4,7 @@
 
 ## 内置规则包总览
 
-当前共内置 **16 个规则包 / 95 条高精规则**，分为 **13 个全球通用安全规则包（86 条）** 与 **3 个区域化个人敏感信息（PII）规则包（9 条）**：
+当前共内置 **20 个规则包 / 113 条高精规则**，分为 **13 个全球通用安全规则包（90 条）** 与 **7 个区域化个人敏感信息（PII）规则包（23 条）**：
 
 ### 全球通用安全规则包（默认全语言启用）
 
@@ -12,7 +12,7 @@
 - `ai-api`（9 条）：OpenAI、Anthropic / Claude、Gemini、OpenRouter、Hugging Face、Groq、Perplexity、Replicate 与 xAI API 密钥。
 - `ai-tools`（3 条）：Claude Code、Codex、MCP 服务令牌、AI 工具会话 ID 及 MCP 环境变量凭据。
 - `github`（1 条）：GitHub 个人访问令牌（PAT）、细粒度令牌及 OAuth 令牌格式。
-- `dev-saas`（10 条）：GitLab（PAT/Deploy/Runner/Job）、npm、PyPI、Linear、Datadog、SendGrid、Resend、Twilio（Account SID / Auth Token）与 Shopify 访问令牌。
+- `dev-saas`（14 条）：GitLab（PAT/Deploy/Runner/Job）、npm、PyPI、Linear、Datadog、SendGrid、Resend、Twilio（Account SID / Auth Token）、Shopify、PlanetScale（`pscale_tkn_`）、Neon（`napi_`）、Grafana（`glsa_`）与 Postman（`PMAK-`）访问令牌。
 - `cloud`（17 条）：AWS 访问密钥与会话令牌、Azure Storage 连接串、Google 服务账号私钥与邮箱、S3 地址、Cloudflare API 密钥、阿里云 AccessKey ID/Secret、腾讯云 SecretId/SecretKey、Supabase、Vercel、DigitalOcean、HashiCorp Vault 与 Doppler 凭据。
 - `payments`（4 条）：Stripe 密钥（Secret / Restricted / Publishable）、Stripe Webhook 签名密钥（`whsec_`），以及通过 Luhn 算法校验的支付卡号（保留后四位）。
 - `docker`（2 条）：数据库与 Redis 连接地址。
@@ -24,16 +24,22 @@
 
 ### 区域化个人敏感信息（PII）规则包（按界面语言或区域按需默认启用）
 
-- `china`（4 条，`CN` / `zh-CN`）：中国大陆 11 位手机号（严格边界约束）、GB 11643-1999 数学校验居民身份证号、GB 32100-2015 数学校验统一社会信用代码（USCC）与带上下文标签的中国护照号。
-- `pii-us`（2 条，`US` / `en`）：经 SSA 号段规则校验的美国社会安全号（SSN）与北美格式电话号码。
-- `pii-eu-uk`（3 条，`EU`、`UK` / `en`、`de`、`fr` 等）：ISO 13616 长度与 MOD-97 校验的 IBAN 国际银行账号、经 HMRC 前缀规则校验的英国国民保险号（NINO）与带上下文标签的欧盟 VAT 税号。
+- `china`（4 条，`CN` / `zh-CN`、`zh-Hans`、`zh`）：中国大陆 11 位手机号（严格边界约束）、GB 11643-1999 数学校验居民身份证号、GB 32100-2015 数学校验统一社会信用代码（USCC）与带上下文标签的中国护照号。
+- `pii-us`（2 条，`US` / `en-US`、`en`）：经 SSA 号段规则校验的美国社会安全号（SSN）与北美格式电话号码。
+- `pii-eu-uk`（6 条，`EU`、`UK` / `en-GB`、`en`、`de`、`fr`、`es`、`it`、`nl`、`pt`）：ISO 13616 长度与 MOD-97 校验的 IBAN 国际银行账号、经 HMRC 前缀规则校验的英国国民保险号（NINO）、带上下文标签的欧盟 VAT 税号、带标签的德国 Steuer-ID（ISO 7064 MOD 11,10 与 BZSt 频次校验）、法国 15 位 NIR 社保号（支持科西嘉 `2A`/`2B` 与 MOD-97 校验）与西班牙大写 DNI/NIE（MOD-23 校验字母）。
+- `pii-jp`（3 条，`JP` / `ja`、`ja-JP`）：带上下文标签的日本 12 位个人番号（My Number，官方模 11 校验）、带标签的日本 13 位法人番号 / `T` 前缀发票登记号（国税厅模 9 校验）与 `070`/`080`/`090` 日本手机号。
+- `pii-kr`（3 条，`KR` / `ko`、`ko-KR`）：韩国居民/外国人登记号（RRN，公历日期校验；无标签走 2020 年前本国/外国人校验算法，带标签兼容 2020 年 10 月后无校验位随机号）、商业登记号（BRN，带连字符或标签，国税厅加权校验）与 `010` 韩国手机号。
+- `pii-tw`（3 条，`TW` / `zh-TW`、`zh-HK`、`zh-MO`、`zh-Hant`）：台湾身份证字号与新旧式居留证号（内政部非顺序字母表模 10 校验）、带上下文标签的 8 位统一编号（2023 年财政部模 5 校验含第 7 位 `7` 特例）与 `09XX` 台湾手机号。
+- `pii-latam`（2 条，`BR` / `pt-BR`）：巴西 11 位个人税号（CPF，标准标点或标签 + 双模 11 校验）与巴西 14 位企业税号（CNPJ，标准标点或标签 + 双模 11 校验，兼容 2026 字母数字新制）。
 
 ## 语言与区域默认适配策略
 
 为了在降低跨语言误报率的同时保持开箱即用的脱敏覆盖，MaskRail 默认按当前界面语言或运行环境自动组合规则包：
 
-- **中文界面（`zh-CN`）**：默认启用全部 13 个全球规则包 + `china` 规则包；`pii-us` 与 `pii-eu-uk` 可在规则面板一键勾选。
-- **英文界面（`en`）**：默认启用全部 13 个全球规则包 + `pii-us` + `pii-eu-uk` 规则包，避免英文日志中的普通 11 位数字被误判为中国手机号；`china` 可在规则面板一键勾选。
+- **简体中文（`zh-CN` / `zh-Hans`）**：默认启用全部 13 个全球规则包 + `china` 规则包；其余区域包可在规则面板一键勾选。
+- **繁体中文（`zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant-*`）**：按最长 BCP 47 子标签前缀匹配 `pii-tw`（`TW`），不会误拉中国大陆 `china` 规则包。
+- **日文 / 韩文 / 巴西葡萄牙文（`ja` / `ko` / `pt-BR`）**：分别默认启用 `pii-jp`、`pii-kr`、`pii-latam`；裸 `pt` / `pt-PT` 及 `de`/`fr`/`es`/`en-GB` 匹配 `pii-eu-uk`。
+- **英文界面（`en`）**：默认启用全部 13 个全球规则包 + `pii-us` + `pii-eu-uk` 规则包，避免英文日志中的普通数字被误判为东亚地区号段；其余区域包均可在规则面板一键勾选。
 - **CLI / MCP**：未传 `--packs` / `rulePackIds` 时自动读取 `--locale` / `--region`（或系统环境 `LC_ALL` / `LANG`）；显式传入 `--packs` 时始终优先于语言与区域默认值。
 
 ## 核心敏感类型与规则映射
@@ -43,7 +49,7 @@
 - **私钥与基础设施配置**：由 PEM 私钥块、Google 服务账号私钥字段、`kubernetes` Secret 清单与 kubeconfig 凭据、`env` 敏感配置行及 `.npmrc` 令牌规则覆盖。
 - **数据库连接与 Webhook**：由 `docker`（Database URL / Redis URL）与 `webhook` 规则包覆盖。
 - **网络与主机上下文**：由 `ipv4`、`private-ipv4`、`url-with-query`、OAuth 回调地址、Nginx 敏感查询串以及常见 macOS / Linux / Windows 本地用户路径规则覆盖。
-- **结构化个人身份与支付信息**：由 `email`、区域化 PII 规则包（`china`、`pii-us`、`pii-eu-uk`，结合 GB 11643 / GB 32100 / ISO 13616 MOD-97 / SSA / HMRC 校验）以及通过 Luhn 校验的 `payment-card-number` 覆盖。
+- **结构化个人身份与支付信息**：由 `email`、7 个区域化 PII 规则包（`china`、`pii-us`、`pii-eu-uk`、`pii-jp`、`pii-kr`、`pii-tw`、`pii-latam`，结合法定校验算法且 13–19 位证件优先级高于银行卡规则）以及通过 Luhn 校验的 `payment-card-number` 覆盖。
 
 ## 保守策略与边界说明
 
