@@ -822,6 +822,10 @@ export async function buildDocs({
     cpSync(join(ASSETS_SRC_DIR, 'docs.js'), join(distRoot, 'assets', 'docs.js'))
     cpSync(join(ASSETS_SRC_DIR, 'favicon.svg'), join(distRoot, 'favicon.svg'))
     cpSync(join(ASSETS_SRC_DIR, '_headers'), join(distRoot, '_headers'))
+    cpSync(
+      join(ASSETS_SRC_DIR, 'ff3c445dfed489415f64a446ff1d7adf.txt'),
+      join(distRoot, 'ff3c445dfed489415f64a446ff1d7adf.txt'),
+    )
 
     const sharedDocsAssets = join(docsRoot, 'assets')
     if (existsSync(sharedDocsAssets)) {

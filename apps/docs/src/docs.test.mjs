@@ -48,6 +48,11 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.match(headers, /^\/llms-full\.txt$/m)
     assert.match(headers, /^\/zh-CN\/llms-full\.txt$/m)
     assert.match(headers, /X-Robots-Tag:\s*noindex/)
+    assert.match(headers, /^\/ff3c445dfed489415f64a446ff1d7adf\.txt$/m)
+    assert.equal(
+      readFileSync(join(tmpOut, 'ff3c445dfed489415f64a446ff1d7adf.txt'), 'utf8').trim(),
+      'ff3c445dfed489415f64a446ff1d7adf',
+    )
 
     // Verify llmstxt.org endpoints & clean link rewriting
     assert.equal(existsSync(join(tmpOut, 'llms.txt')), true)

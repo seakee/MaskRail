@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node src/dev.mjs",
     "build": "node src/build.mjs",
-    "test": "node --test src/docs.test.mjs"
+    "test": "node --test src/docs.test.mjs",
+    "indexnow": "node src/submit-indexnow.mjs"
   },
   "dependencies": {
     "marked": "^18.4.0",
