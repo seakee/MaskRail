@@ -6,6 +6,9 @@ const LogSanitizerPage = lazy(() => import('./pages/LogSanitizerPage').then((mod
 const ImageRedactorPage = lazy(() =>
   import('./pages/ImageRedactorPage').then((module) => ({ default: module.ImageRedactorPage })),
 )
+const PdfRedactorPage = lazy(() =>
+  import('./pages/PdfRedactorPage').then((module) => ({ default: module.PdfRedactorPage })),
+)
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((module) => ({ default: module.PrivacyPage })))
 const SecurityPage = lazy(() => import('./pages/SecurityPage').then((module) => ({ default: module.SecurityPage })))
 const SelfHostingPage = lazy(() => import('./pages/SelfHostingPage').then((module) => ({ default: module.SelfHostingPage })))
@@ -54,6 +57,13 @@ export const routes: RouteDefinition[] = [
     titleKey: 'seo.image.title',
     descriptionKey: 'seo.image.description',
     component: ImageRedactorPage,
+  },
+  {
+    path: '/pdf-redactor',
+    labelKey: 'nav.pdf',
+    titleKey: 'seo.pdf.title',
+    descriptionKey: 'seo.pdf.description',
+    component: PdfRedactorPage,
   },
   {
     path: '/rules',

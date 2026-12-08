@@ -37,6 +37,18 @@ const toolCards: readonly ToolCard[] = [
     ),
   },
   {
+    href: '/pdf-redactor',
+    titleKey: 'nav.pdf',
+    descriptionKey: 'home.tool.pdf.description',
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6" />
+        <rect x="7.5" y="13" width="9" height="4.5" rx="0.8" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
     href: '/rules',
     titleKey: 'nav.rules',
     descriptionKey: 'rules.description',

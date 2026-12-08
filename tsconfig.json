@@ -11,6 +11,9 @@
       "path": "./packages/image-redactor-core/tsconfig.json"
     },
     {
+      "path": "./packages/pdf-redactor-core/tsconfig.json"
+    },
+    {
       "path": "./apps/studio/tsconfig.app.json"
     },
     {

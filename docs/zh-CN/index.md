@@ -11,6 +11,7 @@
 ## 工具
 
 - [图片打码](./tools/image-redactor.md)
+- [PDF 脱敏](./tools/pdf-redactor.md)
 - [CLI](./tools/cli.md)
 - [MCP](./tools/mcp.md)
 

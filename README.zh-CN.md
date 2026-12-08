@@ -1,6 +1,6 @@
 # MaskRail
 
-MaskRail 是一个本地优先的文本与图片脱敏工作台，面向需要分享日志、配置片段、请求转储和排障截图的开发者。
+MaskRail 是一个本地优先的文本、图片与 PDF 脱敏工作台，面向需要分享日志、配置片段、请求转储、排障截图和文档的开发者。
 
 所有处理都发生在你的机器上。Studio 在浏览器中运行，CLI 和 MCP 工具读取本地文件并写出本地脱敏结果。无需账号，没有上传流程，也没有托管处理服务。
 
@@ -10,6 +10,7 @@ MaskRail 是一个本地优先的文本与图片脱敏工作台，面向需要�
 
 - 清理日志、调用栈、`.env` 文件、请求转储、JSON、YAML、Docker Compose 片段和支持包。
 - 在浏览器本地手动画框打码截图（黑框、马赛克、模糊），导出自动剥离 EXIF 元数据。
+- 在浏览器本地逐页手动画纯黑框脱敏 PDF，导出时从空白文档逐页栅格重建，移除原文本层与元数据。
 - 在新增或调整检测规则前测试规则包。
 - 在 shell、CI 或本地自动化流程中对本地文本文件做脱敏。
 
@@ -29,6 +30,7 @@ MaskRail 是一个本地优先的文本与图片脱敏工作台，面向需要�
 - [自部署](docs/zh-CN/deployment/self-hosting.md)
 - [GitHub Pages 部署](docs/zh-CN/deployment/github-pages.md)
 - [图片打码](docs/zh-CN/tools/image-redactor.md)
+- [PDF 脱敏](docs/zh-CN/tools/pdf-redactor.md)
 - [CLI](docs/zh-CN/tools/cli.md)
 - [MCP](docs/zh-CN/tools/mcp.md)
 - [规则编写](docs/zh-CN/development/rule-authoring.md)
@@ -38,7 +40,7 @@ MaskRail 是一个本地优先的文本与图片脱敏工作台，面向需要�
 
 MaskRail 是一个 monorepo，包含以下主要应用与工具入口：
 
-- `apps/studio`：浏览器工作台，用于日志脱敏、图片手动打码和规则测试。
+- `apps/studio`：浏览器工作台，用于日志脱敏、图片手动打码、PDF 视觉脱敏和规则测试。
 - `apps/docs`：独立双语静态文档站构建器（`doc.maskrail.com`）。
 - `packages/cli` 和 `packages/mcp`：面向 shell、CI 和本地自动化流程的文件路径工具。
 
@@ -47,6 +49,7 @@ MaskRail 是一个 monorepo，包含以下主要应用与工具入口：
 - `packages/core`：文本扫描和脱敏引擎。
 - `packages/rules`：内置规则包。
 - `packages/image-redactor-core`：零外部依赖的纯像素与 Canvas 图片打码核心引擎。
+- `packages/pdf-redactor-core`：PDF 归一化坐标、页级区域隔离与空白 PDF 逐页栅格重建核心引擎。
 - `packages/local-files`：CLI 和 MCP 共用的本地文件适配器。
 
 包边界和依赖流向见 [项目结构](docs/zh-CN/development/project-structure.md)。
@@ -55,7 +58,7 @@ MaskRail 是一个 monorepo，包含以下主要应用与工具入口：
 
 MaskRail 遵循一个简单原则：原始内容应留在浏览器运行时或本地文件中。
 
-- Studio 严格在浏览器本地处理文本与图片输入。
+- Studio 严格在浏览器本地处理文本、图片与 PDF 输入。
 - CLI 和 MCP 工具返回路径、数量和摘要，而不是原始命中值。
 - service worker 只缓存同源静态应用资源。
 - MaskRail 不会把用户内容写入 `localStorage`。

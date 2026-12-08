@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 const routes = [
   ['/', '分享前先在本地脱敏日志与截图。'],
@@ -15,6 +16,7 @@ const routes = [
   ['/self-hosting', '将 MaskRail 部署为静态浏览器应用。'],
   ['/how-local-processing-works', '浏览器本地处理如何工作。'],
   ['/image-redactor', '导出前在浏览器本地手动打码图片。'],
+  ['/pdf-redactor', '在本地逐页视觉脱敏 PDF，并重建全新安全文件。'],
 ] as const
 
 for (const viewport of [
@@ -57,6 +59,7 @@ test('desktop and tablet headers stay on one row without clipped navigation', as
     const primaryNav = page.getByRole('navigation', { name: '主导航' })
     await expect(primaryNav.getByRole('link', { name: '日志脱敏' }), viewport.name).toBeVisible()
     await expect(primaryNav.getByRole('link', { name: '图片打码' }), viewport.name).toBeVisible()
+    await expect(primaryNav.getByRole('link', { name: 'PDF 脱敏' }), viewport.name).toBeVisible()
     await expect(primaryNav.getByRole('link', { name: '规则测试器' }), viewport.name).toBeVisible()
     await expect(primaryNav.getByRole('link', { name: '文档' }), viewport.name).toBeVisible()
     await expect(primaryNav.getByRole('link', { name: '隐私' }), viewport.name).toBeVisible()
@@ -346,5 +349,92 @@ test('image redactor supports local sample, manual drag boxes, undo/redo, export
   await page.getByRole('button', { name: '下载图片' }).click()
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe('sample-console.redacted.png')
+  expect(externalRequests).toEqual([])
+})
+
+test('pdf redactor supports local sample, page isolation, black-box redaction, clean PDF export, and zero external requests', async ({
+  page,
+}) => {
+  const externalRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.origin !== 'http://127.0.0.1:4173' && url.protocol !== 'blob:' && url.protocol !== 'data:') {
+      externalRequests.push(request.url())
+    }
+  })
+
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.goto('/pdf-redactor?lang=zh-CN')
+  await expect(
+    page.getByRole('heading', { level: 1, name: '在本地逐页视觉脱敏 PDF，并重建全新安全文件。' }),
+  ).toBeVisible()
+
+  await page.getByRole('button', { name: '载入示例' }).click()
+  const canvas = page.getByTestId('pdf-redactor-canvas')
+  await expect(canvas).toBeVisible()
+  await expect(page.getByTestId('pdf-page-indicator')).toHaveText('第 1 / 2 页')
+
+  // Wait until PDF.js finished rendering page 1 into a non-empty canvas
+  await expect
+    .poll(async () => canvas.evaluate((el: HTMLCanvasElement) => el.width * el.height))
+    .toBeGreaterThan(100000)
+
+  const box = await canvas.boundingBox()
+  expect(box).not.toBeNull()
+  if (!box) return
+
+  // Draw black box on page 1
+  await page.mouse.move(box.x + box.width * 0.28, box.y + box.height * 0.28)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.36)
+  await page.mouse.up()
+  await expect(page.getByTestId('pdf-page-region-count')).toHaveText('1')
+
+  // Verify center pixel inside page 1 redaction box is solid obsidian (#09090b)
+  await expect
+    .poll(async () =>
+      canvas.evaluate((el: HTMLCanvasElement) => {
+        const ctx = el.getContext('2d')
+        if (!ctx) return null
+        const px = ctx.getImageData(Math.floor(el.width * 0.55), Math.floor(el.height * 0.32), 1, 1).data
+        return [px[0], px[1], px[2], px[3]]
+      }),
+    )
+    .toEqual([9, 9, 11, 255])
+
+  // Navigate to page 2 -> page-isolated count starts at 0
+  await page.getByTestId('pdf-next-page').click()
+  await expect(page.getByTestId('pdf-page-indicator')).toHaveText('第 2 / 2 页')
+  await expect(page.getByTestId('pdf-page-region-count')).toHaveText('0')
+
+  // Draw black box on page 2 -> total = 2, page 2 = 1
+  const box2 = await canvas.boundingBox()
+  expect(box2).not.toBeNull()
+  if (!box2) return
+  await page.mouse.move(box2.x + box2.width * 0.28, box2.y + box2.height * 0.24)
+  await page.mouse.down()
+  await page.mouse.move(box2.x + box2.width * 0.8, box2.y + box2.height * 0.32)
+  await page.mouse.up()
+  await expect(page.getByTestId('pdf-page-region-count')).toHaveText('1')
+  await expect(page.getByTestId('pdf-total-regions')).toContainText('2')
+
+  // Export clean raster PDF and verify header + absence of original selectable secret strings
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByTestId('pdf-export-button').click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe('sample-incident-report.redacted.pdf')
+
+  const filePath = await download.path()
+  expect(filePath).not.toBeNull()
+  if (filePath) {
+    const bytes = await readFile(filePath)
+    const latin1 = bytes.toString('latin1')
+    expect(latin1.startsWith('%PDF-')).toBe(true)
+    expect(latin1).not.toContain('mr-demo-syntheticKey9876543210')
+    expect(latin1).not.toContain('oncall.alice@internal.example')
+  }
+
+  // Zero default localStorage writes and zero external network requests
+  expect(await page.evaluate(() => window.localStorage.length)).toBe(0)
   expect(externalRequests).toEqual([])
 })

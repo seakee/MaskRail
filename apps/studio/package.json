@@ -11,7 +11,9 @@
   "dependencies": {
     "@maskrail/core": "workspace:*",
     "@maskrail/image-redactor-core": "workspace:*",
+    "@maskrail/pdf-redactor-core": "workspace:*",
     "@maskrail/rules": "workspace:*",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "vite": "^8.4.1"

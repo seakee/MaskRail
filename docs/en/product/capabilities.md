@@ -1,6 +1,6 @@
 # Capabilities
 
-MaskRail provides local-first redaction for developer logs, config snippets, request dumps, troubleshooting screenshots, and local files. This page explains what each tool does and what output it creates.
+MaskRail provides local-first redaction for developer logs, config snippets, request dumps, troubleshooting screenshots, local PDFs, and local text files. This page explains what each tool does and what output it creates.
 
 ## At a Glance
 
@@ -8,6 +8,7 @@ MaskRail provides local-first redaction for developer logs, config snippets, req
 | --- | --- | --- |
 | Clean text before sharing | Log Sanitizer, CLI, MCP, Rule Tester | Redacted text, masked previews, and summary counts |
 | Mask screenshots before sharing | Image Redactor (browser-local) | Redacted PNG/WebP/JPEG with black box, mosaic, or blur and stripped EXIF |
+| Mask sensitive PDF pages before sharing | PDF Redactor (browser-local) | Clean raster-rebuilt PDF with zero source text layer or metadata |
 | Review or extend detection rules | Rule Tester and rule docs | Rule pack results, examples, and redacted previews |
 | Use MaskRail from automation | CLI and MCP | Local file-path workflows with safe summaries |
 | Keep assistants away from raw content | MCP tools | A workflow based on paths and sanitized outputs |
@@ -25,13 +26,13 @@ Repeated values get the same placeholder, so a redacted log remains readable wit
 
 ## Public npm Core Packages
 
-`@maskrail/core`, `@maskrail/rules`, and `@maskrail/image-redactor-core` are published on public npm under `AGPL-3.0-only` for embedding into internal tooling, log pipelines, or browser apps:
+`@maskrail/core`, `@maskrail/rules`, `@maskrail/image-redactor-core`, and `@maskrail/pdf-redactor-core` are open-source packages (`AGPL-3.0-only`) designed for public npm distribution and integration into internal tooling, log pipelines, or browser apps:
 
 ```bash
-pnpm add @maskrail/core @maskrail/rules @maskrail/image-redactor-core
+pnpm add @maskrail/core @maskrail/rules @maskrail/image-redactor-core @maskrail/pdf-redactor-core
 ```
 
-All core packages ship with zero runtime dependencies and full TypeScript declarations.
+`@maskrail/core`, `@maskrail/rules`, and `@maskrail/image-redactor-core` ship with zero runtime dependencies; `@maskrail/pdf-redactor-core` depends only on pure-JS `pdf-lib` and `@maskrail/image-redactor-core`, all with full TypeScript declarations.
 
 ## Browser Tools
 
@@ -44,6 +45,10 @@ Raw text stays in the browser tab. Exported files are generated locally through 
 ### Image Redactor
 
 Use Image Redactor to load local PNG, JPEG, or WebP screenshots (or paste with `Ctrl/Cmd+V`), draw manual redaction boxes using solid black fill, mosaic, or 3-pass box blur with undo/redo, and re-encode a clean metadata-free image from `<canvas>` (stripping EXIF, GPS, and embedded thumbnails). See [Image Redactor](../tools/image-redactor.md) for security details.
+
+### PDF Redactor
+
+Use PDF Redactor to open unencrypted local PDFs (up to `30 MiB` / `40 pages`), draw manual solid black boxes per page, and rebuild a clean raster PDF that removes the original selectable text layer, annotations, attachments, and metadata. See [PDF Redactor](../tools/pdf-redactor.md) for security boundaries.
 
 ### Rule Tester
 
@@ -77,16 +82,15 @@ Responses include paths, counts, and summaries, not raw matched values. Set `MAS
 ## Current Limits
 
 - Text detection is rule-based and can miss secrets.
-- Image Redactor performs manual visual masking only — no OCR, automatic detection, or batch queues. Review exported images manually and prefer solid black boxes for high-risk credentials.
+- Both Image Redactor and PDF Redactor perform manual visual masking only — no OCR, automatic detection, or batch queues. Review every exported image or page manually and prefer solid black boxes for high-risk credentials.
+- Exported PDFs contain raster page images only with no selectable text layer; browser-local limits are `30 MiB` / `40 pages` and unencrypted PDFs only.
 - The browser text tool accepts UTF-8 text files only; use the CLI for larger files.
 - CLI and MCP currently target UTF-8 text files, not binary bundles.
 - Broad personal data such as names and addresses is intentionally conservative to avoid high false positives.
 
-## Open-Source Roadmap (Not Yet Released)
+## Scope Boundaries
 
-The current open-source release covers local text/config redaction and manual visual image redaction. The following capability is planned for a future open-source milestone and is **not yet included in the current release**:
-
-- Local visual PDF redaction and rasterized page rebuild MVP (no original text layer retained)
+The current open-source release covers local text/config redaction, manual image redaction, and manual visual PDF redaction (page-by-page raster rebuild). Large-file batch queues, automatic OCR, and team audit workflows are outside the open-source MVP.
 
 ## Related Docs
 
@@ -94,6 +98,7 @@ The current open-source release covers local text/config redaction and manual vi
 - [Rule coverage](../development/rule-coverage.md)
 - [Rule authoring](../development/rule-authoring.md)
 - [Image Redactor](../tools/image-redactor.md)
+- [PDF Redactor](../tools/pdf-redactor.md)
 - [CLI](../tools/cli.md)
 - [MCP](../tools/mcp.md)
 - [Privacy model](./privacy-model.md)

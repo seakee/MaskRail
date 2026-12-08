@@ -1,0 +1,49 @@
+{
+  "name": "@maskrail/pdf-redactor-core",
+  "version": "0.3.0",
+  "description": "Local-first PDF visual redaction core with normalized page coordinates and clean raster PDF rebuilding for MaskRail",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/seakee/MaskRail.git",
+    "directory": "packages/pdf-redactor-core"
+  },
+  "homepage": "https://github.com/seakee/MaskRail#readme",
+  "bugs": {
+    "url": "https://github.com/seakee/MaskRail/issues"
+  },
+  "keywords": [
+    "maskrail",
+    "pdf",
+    "redaction",
+    "privacy",
+    "local-first",
+    "sanitization"
+  ],
+  "dependencies": {
+    "@maskrail/image-redactor-core": "workspace:^",
+    "pdf-lib": "^1.17.1"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "clean": "rm -rf dist"
+  }
+}

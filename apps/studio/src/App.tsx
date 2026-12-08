@@ -146,6 +146,13 @@ function App() {
                 {t('nav.image')}
               </Link>
               <Link
+                href="/pdf-redactor"
+                className={path === '/pdf-redactor' ? 'active' : undefined}
+                aria-current={path === '/pdf-redactor' ? 'page' : undefined}
+              >
+                {t('nav.pdf')}
+              </Link>
+              <Link
                 href="/rules"
                 className={path === '/rules' ? 'active' : undefined}
                 aria-current={path === '/rules' ? 'page' : undefined}

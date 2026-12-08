@@ -11,6 +11,7 @@ Start here when you want to understand how MaskRail works, how to run it, or how
 ## Tools
 
 - [Image Redactor](./tools/image-redactor.md)
+- [PDF Redactor](./tools/pdf-redactor.md)
 - [CLI](./tools/cli.md)
 - [MCP](./tools/mcp.md)
 

@@ -1,6 +1,6 @@
 # 功能能力
 
-MaskRail 为开发日志、配置片段、请求报文、排障截图与本地文件提供本地优先的脱敏能力。本文说明各组件的适用场景与输出边界。
+MaskRail 为开发日志、配置片段、请求报文、排障截图、本地 PDF 与本地文本文件提供本地优先的脱敏能力。本文说明各组件的适用场景与输出边界。
 
 ## 快速了解
 
@@ -8,6 +8,7 @@ MaskRail 为开发日志、配置片段、请求报文、排障截图与本地�
 | --- | --- | --- |
 | 分享前清理文本 | Log Sanitizer、CLI、MCP、Rule Tester | 脱敏文本、掩码预览和摘要计数 |
 | 分享前遮挡截图敏感区 | Image Redactor（浏览器本地） | 黑框 / 马赛克 / 模糊覆盖且剥离 EXIF 的脱敏图片 |
+| 分享前遮挡 PDF 敏感页区 | PDF Redactor（浏览器本地） | 逐页栅格重建的干净 PDF（无原文本层与元数据） |
 | 检查或扩展检测规则 | Rule Tester 和规则文档 | 规则包结果、示例和脱敏预览 |
 | 在自动化流程里使用 MaskRail | CLI 和 MCP | 基于本地文件路径的安全工作流 |
 | 避免助手接触原始内容 | MCP 工具 | 基于路径和脱敏输出的工作流 |
@@ -25,13 +26,13 @@ MaskRail 为开发日志、配置片段、请求报文、排障截图与本地�
 
 ## 公共 npm 核心包
 
-`@maskrail/core`、`@maskrail/rules` 与 `@maskrail/image-redactor-core` 均已发布至公共 npm（`AGPL-3.0-only`），可直接集成到内部排障脚本、日志流水线或浏览器工具中：
+`@maskrail/core`、`@maskrail/rules`、`@maskrail/image-redactor-core` 与 `@maskrail/pdf-redactor-core` 均以 `AGPL-3.0-only` 开源并面向公共 npm 发布，可直接集成到内部排障脚本、日志流水线或浏览器工具中：
 
 ```bash
-pnpm add @maskrail/core @maskrail/rules @maskrail/image-redactor-core
+pnpm add @maskrail/core @maskrail/rules @maskrail/image-redactor-core @maskrail/pdf-redactor-core
 ```
 
-核心包均无外部运行依赖，并提供完整 TypeScript 类型声明。
+`@maskrail/core`、`@maskrail/rules` 与 `@maskrail/image-redactor-core` 零外部运行依赖；`@maskrail/pdf-redactor-core` 仅依赖轻量纯 JS 库 `pdf-lib` 与 `@maskrail/image-redactor-core`，均提供完整 TypeScript 类型声明。
 
 ## 浏览器工具
 
@@ -44,6 +45,10 @@ Log Sanitizer 适用于粘贴的日志、报错堆栈、配置文件、请求报
 ### Image Redactor（图片打码）
 
 Image Redactor 支持在浏览器本地导入 PNG、JPEG、WebP 截图（或直接按 `Ctrl/Cmd+V` 粘贴），通过手动拖拽画框应用纯黑实心框、马赛克或 3 轮盒式模糊，支持撤销/重做，并从干净 Canvas 重新编码导出（自动剥离 EXIF、GPS 与未打码的内嵌缩略图）。详细安全模型见 [图片打码](../tools/image-redactor.md)。
+
+### PDF Redactor（PDF 脱敏）
+
+PDF Redactor 支持在浏览器本地导入未加密 PDF（上限 `30 MiB` / `40 页`），逐页手动拖拽纯黑实心框遮挡敏感区域，导出时逐页渲染并写入全新空白 PDF，移除原始文本层、隐藏图层、注释、附件与文档元数据。详细安全边界见 [PDF 脱敏](../tools/pdf-redactor.md)。
 
 ### Rule Tester
 
@@ -77,16 +82,15 @@ CLI 读取本地 UTF-8 文件，写入脱敏输出，并打印 JSON 摘要。它
 ## 当前限制
 
 - 文本检测基于规则引擎实现，仍存在遗漏部分敏感信息的可能。
-- 图片打码仅提供手动视觉打码，不包含 OCR、自动识别或批量队列处理，导出前须人工复查；高风险凭证优先使用纯黑实心框。
+- 图片与 PDF 脱敏均仅提供手动视觉打码，不包含 OCR、自动识别或批量队列处理，导出前须人工复查；高风险凭证优先使用纯黑实心框。
+- 导出的安全 PDF 为纯图像页，不再保留可复制文本层；单文件限制 `30 MiB` / `40 页`，暂不支持加密 PDF。
 - 浏览器文本工具仅接受 UTF-8 纯文本文件；大体积日志应优先使用 CLI 处理。
 - CLI 与 MCP 当前面向 UTF-8 纯文本文件，不处理二进制归档或媒体文件。
 - 对姓名、住址等泛化个人身份信息保持保守策略，以控制误报率。
 
-## 开源路线图（尚未发布）
+## 相关能力边界
 
-当前已开源版本覆盖纯文本、配置文件与手动图片视觉脱敏。以下能力处于后续开源规划中，**尚未包含在当前发布版本内**：
-
-- 本地 PDF 视觉脱敏与逐页重建 MVP（不保留原始文本层）
+当前已开源版本完整覆盖文本/配置脱敏、本地图片视觉打码与本地 PDF 视觉脱敏（逐页栅格重建）。大文件批处理、OCR 自动识别与团队审计链路不属于当前开源 MVP 范围。
 
 ## 相关文档
 
@@ -94,6 +98,7 @@ CLI 读取本地 UTF-8 文件，写入脱敏输出，并打印 JSON 摘要。它
 - [规则覆盖](../development/rule-coverage.md)
 - [规则编写](../development/rule-authoring.md)
 - [图片打码](../tools/image-redactor.md)
+- [PDF 脱敏](../tools/pdf-redactor.md)
 - [CLI](../tools/cli.md)
 - [MCP](../tools/mcp.md)
 - [隐私模型](./privacy-model.md)

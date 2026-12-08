@@ -22,6 +22,7 @@
     "paths": {
       "@maskrail/core": ["../../packages/core/src/index.ts"],
       "@maskrail/image-redactor-core": ["../../packages/image-redactor-core/src/index.ts"],
+      "@maskrail/pdf-redactor-core": ["../../packages/pdf-redactor-core/src/index.ts"],
       "@maskrail/rules": ["../../packages/rules/src/index.ts"]
     }
   },
@@ -32,6 +33,9 @@
     },
     {
       "path": "../../packages/image-redactor-core"
+    },
+    {
+      "path": "../../packages/pdf-redactor-core"
     },
     {
       "path": "../../packages/rules"

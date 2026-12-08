@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-MaskRail is a local-first text and image redaction workspace for developers who need to share logs, config snippets, request dumps, and troubleshooting screenshots without leaking secrets.
+MaskRail is a local-first text, image, and PDF redaction workspace for developers who need to share logs, config snippets, request dumps, troubleshooting screenshots, and documents without leaking secrets.
 
 Everything runs on your machine. Studio works in the browser, while CLI and MCP tools read local files and write local sanitized outputs. There is no account, no upload flow, and no hosted processing service.
 
@@ -12,6 +12,7 @@ Everything runs on your machine. Studio works in the browser, while CLI and MCP 
 
 - Clean logs, stack traces, `.env` files, request dumps, JSON, YAML, Docker Compose snippets, and support bundles.
 - Manually redact screenshots locally with solid black boxes, mosaic, or blur, stripping EXIF metadata on export.
+- Manually redact PDF pages locally with solid black boxes and rebuild a clean raster PDF without the source text layer or metadata.
 - Test rule packs before adding new detections or changing existing ones.
 - Run local text file redaction from a shell, CI job, or local automation.
 
@@ -31,6 +32,7 @@ Key guides:
 - [Self-hosting](docs/en/deployment/self-hosting.md)
 - [GitHub Pages deployment](docs/en/deployment/github-pages.md)
 - [Image Redactor](docs/en/tools/image-redactor.md)
+- [PDF Redactor](docs/en/tools/pdf-redactor.md)
 - [CLI](docs/en/tools/cli.md)
 - [MCP](docs/en/tools/mcp.md)
 - [Rule authoring](docs/en/development/rule-authoring.md)
@@ -40,7 +42,7 @@ Key guides:
 
 MaskRail is a monorepo with the following surfaces:
 
-- `apps/studio`: the browser workspace for log sanitizing, manual image redaction, and rule testing.
+- `apps/studio`: the browser workspace for log sanitizing, manual image redaction, visual PDF redaction, and rule testing.
 - `apps/docs`: the standalone static bilingual documentation site (`doc.maskrail.com`).
 - `packages/cli` and `packages/mcp`: local file-path tools for shell, CI, and local automation.
 
@@ -49,6 +51,7 @@ Shared packages:
 - `packages/core`: the text scan and redact engine.
 - `packages/rules`: built-in rule packs.
 - `packages/image-redactor-core`: the zero-dependency pixel and canvas image redaction engine.
+- `packages/pdf-redactor-core`: normalized page coordinates, page-isolated redaction, and clean raster PDF rebuilding engine.
 - `packages/local-files`: the local file adapter shared by CLI and MCP.
 
 See [project structure](docs/en/development/project-structure.md) for package boundaries and dependency flow.
@@ -57,7 +60,7 @@ See [project structure](docs/en/development/project-structure.md) for package bo
 
 MaskRail is designed around a simple rule: raw content should stay in the browser runtime or in local files.
 
-- Studio processes text and image inputs strictly in the browser.
+- Studio processes text, image, and PDF inputs strictly in the browser.
 - CLI and MCP tools return paths, counts, and summaries instead of raw matches.
 - The service worker only caches static app assets from the same origin.
 - User content is not written to `localStorage` by MaskRail.
