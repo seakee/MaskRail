@@ -72,7 +72,7 @@ npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
 npx skills add seakee/MaskRail
 ```
 
-MCP 客户端配置（`mcp.json`）：
+MCP 客户端配置（`mcp.json` —— 完整 Claude Code / Codex TOML / VS Code / OpenCode 写法见 [MCP 接入指南](docs/zh-CN/tools/mcp.md)，或直接把 [`doc.maskrail.com/zh-CN/agent-setup.md`](https://doc.maskrail.com/zh-CN/agent-setup.md) 交给 AI 助手自动配置）：
 
 ```json
 {
@@ -112,7 +112,7 @@ const { output } = redactText(raw, findings)
 
 - [自部署指南](docs/zh-CN/deployment/self-hosting.md) · [GitHub Pages 部署](docs/zh-CN/deployment/github-pages.md)
 - [图片打码](docs/zh-CN/tools/image-redactor.md) · [PDF 脱敏](docs/zh-CN/tools/pdf-redactor.md)
-- [CLI 工具](docs/zh-CN/tools/cli.md) · [MCP 服务](docs/zh-CN/tools/mcp.md) · [Agent Skill](docs/zh-CN/tools/agent-skill.md)
+- [CLI 工具](docs/zh-CN/tools/cli.md) · [MCP 服务](docs/zh-CN/tools/mcp.md) · [Agent Skill](docs/zh-CN/tools/agent-skill.md) · [Agent 自动配置](docs/zh-CN/tools/agent-setup.md)
 - [规则编写](docs/zh-CN/development/rule-authoring.md) · [隐私模型](docs/zh-CN/product/privacy-model.md)
 
 ## 项目结构

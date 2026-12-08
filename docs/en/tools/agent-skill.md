@@ -1,36 +1,60 @@
 # Agent Skill (`maskrail-local-redaction`)
 
-`maskrail-local-redaction` is a cross-platform skill for AI coding agents (Claude Code, OpenAI Codex, Cursor, and other Agent Skills-compatible clients), located at `skills/maskrail-local-redaction/SKILL.md`.
+`maskrail-local-redaction` is a cross-platform skill following the open Agent Skills specification (`SKILL.md` with YAML frontmatter), located at `skills/maskrail-local-redaction/SKILL.md`.
 
-Its core job is to enforce a local-first privacy discipline: **the agent never asks you to paste raw logs, `.env` configs, tokens, or stack traces into chat**. Instead, it routes local file paths through MaskRail MCP (`@maskrail/mcp`) or `npx -y @maskrail/cli` and inspects only the sanitized output file.
+Its role is to give AI coding agents **redact-first workflow guidance**: instead of asking you to paste raw logs, `.env` configs, tokens, or stack traces into chat, it directs the agent to route local file paths through [MaskRail MCP](./mcp.md) or `npx -y @maskrail/cli` and read only the sanitized copy.
+
+> **Security boundary note:** An Agent Skill provides prompt-level workflow guidance, not a hard OS or sandbox control that physically prevents raw file reads. Pair it with `MASKRAIL_ALLOWED_ROOTS` (`--roots`), host tool approvals, and manual review of sanitized outputs before sharing externally.
+
+## How Skill, MCP, and CLI Work Together
+
+| Setup | Prerequisites | Behavior |
+| --- | --- | --- |
+| **MCP + Skill (Recommended)** | Node.js ≥ 20 + `@maskrail/mcp` configured + Skill installed | Guides the agent to call MCP `redact_file` / `scan_file` by path rather than reading raw files directly; MCP returns path and count metadata rather than raw matched values, and only `*.sanitized.*` enters context |
+| **Skill only (Zero MCP config)** | Node.js ≥ 20 + shell access | Guides the agent to fall back to `npx -y @maskrail/cli` on disk when MCP is unavailable, printing metadata summaries only |
+| **MCP only** | Node.js ≥ 20 + `@maskrail/mcp` configured | Local redaction tools are available, though you usually need to explicitly ask the agent to call `maskrail` |
 
 ## Installation
 
-### Install via `skills` CLI (Recommended)
+### Option 1: Install via `skills` CLI (Recommended)
+
+Specify the skill name explicitly, plus project scope (default) or user-global scope (`-g`) and optional target agent (`-a <agent>`):
 
 ```bash
-npx skills add seakee/MaskRail
+# Project-scoped install
+npx skills add seakee/MaskRail --skill maskrail-local-redaction
+
+# User-global install
+npx skills add seakee/MaskRail --skill maskrail-local-redaction -g
 ```
 
-### Manual installation
+### Option 2: Let your AI coding agent configure both MCP and Skill
 
-Copy `skills/maskrail-local-redaction/SKILL.md` from this repository into your agent's skills directory:
+Point your agent at the **[Agent Auto-Setup Guide](./agent-setup.md)** (plain Markdown: `https://doc.maskrail.com/agent-setup.md`). It checks Node.js, confirms scope and directory restrictions with you, configures `@maskrail/mcp`, installs the skill, and verifies the setup.
 
-- **Claude Code**: `~/.claude/skills/maskrail-local-redaction/SKILL.md` (or project-scoped `.claude/skills/maskrail-local-redaction/SKILL.md`)
-- **OpenAI Codex**: `~/.codex/skills/maskrail-local-redaction/SKILL.md`
-- **Cursor / other Agent Skills clients**: import `skills/maskrail-local-redaction/SKILL.md`
+### Option 3: Manual copy per harness
 
-Pair the skill with the local [MaskRail MCP](./mcp.md) server for direct tool calls, or ensure Node.js `>= 20` is available so the skill can fall back to `npx -y @maskrail/cli`.
+Copy `skills/maskrail-local-redaction/SKILL.md` from the repository into your harness's skills directory:
 
-## Enforced Privacy Rules
+| Harness / Client | User-Global Path | Project-Scoped Path |
+| --- | --- | --- |
+| Claude Code | `~/.claude/skills/maskrail-local-redaction/SKILL.md` | `.claude/skills/maskrail-local-redaction/SKILL.md` |
+| OpenAI Codex | `~/.codex/skills/maskrail-local-redaction/SKILL.md` | `.agents/skills/maskrail-local-redaction/SKILL.md` |
+| Cursor | `~/.cursor/skills/maskrail-local-redaction/SKILL.md` | `.cursor/skills/maskrail-local-redaction/SKILL.md` |
+| VS Code / GitHub Copilot | `~/.copilot/skills/maskrail-local-redaction/SKILL.md` | `.github/skills/maskrail-local-redaction/SKILL.md` or `.agents/skills/maskrail-local-redaction/SKILL.md` |
+| OpenCode | `~/.config/opencode/skills/maskrail-local-redaction/SKILL.md` | `.opencode/skills/maskrail-local-redaction/SKILL.md` or `.agents/skills/maskrail-local-redaction/SKILL.md` |
+| Gemini CLI | `~/.gemini/skills/maskrail-local-redaction/SKILL.md` | `.gemini/skills/maskrail-local-redaction/SKILL.md` |
+| Other Agent Skills clients | Client's global `skills/` folder | `.agents/skills/maskrail-local-redaction/SKILL.md` |
 
-1. **Raw files stay out of model context**: The agent passes local file paths to MCP `redact_file` / `scan_file` or `npx -y @maskrail/cli`, rather than reading raw secrets with `cat` or file-read tools.
-2. **Sanitized output only**: After redaction succeeds, the agent inspects only the generated `*.sanitized.*` file and reports finding counts, risk levels, and the output path.
-3. **Path and overwrite protection**: Original input files are never overwritten in place. If `MASKRAIL_ALLOWED_ROOTS` blocks a path, the agent stops and explains the boundary instead of reading the raw file directly.
-4. **Screenshots & PDFs routed to local browser tools**: When sensitive images or PDFs are involved, the skill directs you to local browser redaction ([Image Redactor](./image-redactor.md) / [PDF Redactor](./pdf-redactor.md) or [www.maskrail.com](https://www.maskrail.com)) before sharing.
+## Workflow Guidance Covered by the Skill
+
+1. **Keep raw files out of model context**: Directs the agent to pass local file paths to MCP `redact_file` / `scan_file` or `npx -y @maskrail/cli` rather than running `cat` or file-read tools on unredacted secret files.
+2. **Inspect sanitized output only**: After redaction completes, instructs the agent to inspect only `*.sanitized.*` and report finding counts, risk levels, and output paths (remember that paths themselves can be sensitive, and sanitized outputs still need review before external sharing).
+3. **Respect input files and directory boundaries**: Never overwrites original inputs in place. If `MASKRAIL_ALLOWED_ROOTS` blocks a path, instructs the agent to stop and explain the boundary instead of reading the raw file directly.
+4. **Route screenshots & PDFs to local browser tools**: Directs you to redact sensitive images or PDFs locally in the browser ([Image Redactor](./image-redactor.md) / [PDF Redactor](./pdf-redactor.md) or [www.maskrail.com](https://www.maskrail.com)) and visually inspect them before sharing.
 
 ## Example Prompts
 
 - "Redact `./logs/prod-error.log` locally first, then help me diagnose the stack trace."
-- "Sanitize `.env.local` into `.env.sanitized` before we draft a GitHub issue."
+- "Sanitize `.env.local` into `.env.sanitized` so I can review it before drafting a GitHub issue."
 - "Scan `./incident.log` for leaked secrets without printing any raw values."

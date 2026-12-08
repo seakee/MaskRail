@@ -17,6 +17,7 @@ Start here when you want to understand how MaskRail works, how to run it, or how
 - [CLI](./tools/cli.md)
 - [MCP](./tools/mcp.md)
 - [Agent Skill](./tools/agent-skill.md)
+- [Agent Auto-Setup](./tools/agent-setup.md)
 
 ## Deployment
 

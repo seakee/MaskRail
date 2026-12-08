@@ -17,6 +17,7 @@
 - [CLI](./tools/cli.md)
 - [MCP](./tools/mcp.md)
 - [Agent Skill](./tools/agent-skill.md)
+- [Agent 自动配置](./tools/agent-setup.md)
 
 ## 部署
 

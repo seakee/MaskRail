@@ -6,3 +6,13 @@
 
 /assets/*
   Cache-Control: public, max-age=86400
+
+/agent-setup.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=300
+  X-Robots-Tag: noindex
+
+/zh-CN/agent-setup.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=300
+  X-Robots-Tag: noindex

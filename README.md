@@ -72,7 +72,7 @@ npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
 npx skills add seakee/MaskRail
 ```
 
-MCP client config (`mcp.json`):
+MCP client config (`mcp.json` — see [MCP harness guide](docs/en/tools/mcp.md) for Claude Code, Codex TOML, VS Code, and OpenCode, or hand [`doc.maskrail.com/agent-setup.md`](https://doc.maskrail.com/agent-setup.md) to your agent to auto-configure):
 
 ```json
 {
@@ -112,7 +112,7 @@ Key guides:
 
 - [Self-hosting](docs/en/deployment/self-hosting.md) · [GitHub Pages deployment](docs/en/deployment/github-pages.md)
 - [Image Redactor](docs/en/tools/image-redactor.md) · [PDF Redactor](docs/en/tools/pdf-redactor.md)
-- [CLI](docs/en/tools/cli.md) · [MCP](docs/en/tools/mcp.md) · [Agent Skill](docs/en/tools/agent-skill.md)
+- [CLI](docs/en/tools/cli.md) · [MCP](docs/en/tools/mcp.md) · [Agent Skill](docs/en/tools/agent-skill.md) · [Agent Auto-Setup](docs/en/tools/agent-setup.md)
 - [Rule authoring](docs/en/development/rule-authoring.md) · [Privacy model](docs/en/product/privacy-model.md)
 
 ## Project Layout

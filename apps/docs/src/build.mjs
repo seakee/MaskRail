@@ -38,6 +38,8 @@ const SUPPORTED_SHIKI_LANGS = new Set([
   'js',
   'javascript',
   'json',
+  'jsonc',
+  'toml',
   'yaml',
   'yml',
   'html',
@@ -139,10 +141,11 @@ function resolveDocLink(rawHref, sourceFile, docsRoot) {
     return { href: rawHref, external: false }
   }
 
-  const [pathPart, hashPart] = rawHref.split('#')
-  const suffix = hashPart ? `#${hashPart}` : ''
+  const [pathAndQuery, hashPart] = rawHref.split('#')
+  const [pathPart, queryPart] = pathAndQuery.split('?')
+  const suffix = `${queryPart ? `?${queryPart}` : ''}${hashPart ? `#${hashPart}` : ''}`
 
-  const targetAbs = resolve(dirname(sourceFile), pathPart)
+  const targetAbs = resolve(dirname(sourceFile), pathPart || '.')
   const normalizedRoot = docsRoot.endsWith('/') ? docsRoot : `${docsRoot}/`
   if (targetAbs !== docsRoot && !targetAbs.startsWith(normalizedRoot)) {
     throw new Error(
@@ -185,6 +188,164 @@ function resolveDocLink(rawHref, sourceFile, docsRoot) {
   }
   const slug = fileRelToSlug(rest.join('/'))
   return { href: `${slugToUrl(locale, slug)}${suffix}`, external: false }
+}
+
+function replaceInlineLinkTarget(rawLink, nextHref) {
+  // Find the last balanced `](...)` segment starting from the closing `)` at the end of rawLink.
+  if (!rawLink.endsWith(')')) return rawLink
+  let depth = 0
+  let openParenIdx = -1
+  for (let i = rawLink.length - 1; i >= 0; i -= 1) {
+    const ch = rawLink[i]
+    // Skip escaped delimiters such as `\)` or `\(`
+    let slashes = 0
+    for (let j = i - 1; j >= 0 && rawLink[j] === '\\'; j -= 1) slashes += 1
+    if (slashes % 2 === 1) continue
+    if (ch === ')') {
+      depth += 1
+    } else if (ch === '(') {
+      depth -= 1
+      if (depth === 0) {
+        openParenIdx = i
+        break
+      }
+    }
+  }
+  if (openParenIdx <= 0 || rawLink[openParenIdx - 1] !== ']') return rawLink
+
+  const inner = rawLink.slice(openParenIdx + 1, -1)
+  const leadingWsMatch = inner.match(/^\s*/)
+  const leadingWs = leadingWsMatch ? leadingWsMatch[0] : ''
+  const rest = inner.slice(leadingWs.length)
+
+  let destEnd = 0
+  let wrapped = false
+  if (rest.startsWith('<')) {
+    wrapped = true
+    const closeAngle = rest.indexOf('>')
+    if (closeAngle === -1) return rawLink
+    destEnd = closeAngle + 1
+  } else {
+    let parenDepth = 0
+    while (destEnd < rest.length) {
+      const ch = rest[destEnd]
+      if (ch === '\\' && destEnd + 1 < rest.length) {
+        destEnd += 2
+        continue
+      }
+      if (/\s/.test(ch) && parenDepth === 0) break
+      if (ch === '(') parenDepth += 1
+      else if (ch === ')') {
+        if (parenDepth === 0) break
+        parenDepth -= 1
+      }
+      destEnd += 1
+    }
+  }
+
+  const trailing = rest.slice(destEnd)
+  const formatted = wrapped || /\s/.test(nextHref) ? `<${nextHref}>` : nextHref
+  return `${rawLink.slice(0, openParenIdx + 1)}${leadingWs}${formatted}${trailing})`
+}
+
+function replaceDefTarget(rawDef, nextHref) {
+  const colonIdx = rawDef.indexOf(']:')
+  if (colonIdx === -1) return rawDef
+  const afterColon = rawDef.slice(colonIdx + 2)
+  const leadingWsMatch = afterColon.match(/^([ \t]*(?:\n[ \t]*)?)/)
+  const leadingWs = leadingWsMatch ? leadingWsMatch[1] : ''
+  const rest = afterColon.slice(leadingWs.length)
+
+  let destEnd = 0
+  let wrapped = false
+  if (rest.startsWith('<')) {
+    wrapped = true
+    const closeAngle = rest.indexOf('>')
+    if (closeAngle === -1) return rawDef
+    destEnd = closeAngle + 1
+  } else {
+    while (destEnd < rest.length && !/\s/.test(rest[destEnd])) destEnd += 1
+  }
+
+  const trailing = rest.slice(destEnd)
+  const formatted = wrapped || /\s/.test(nextHref) ? `<${nextHref}>` : nextHref
+  return `${rawDef.slice(0, colonIdx + 2)}${leadingWs}${formatted}${trailing}`
+}
+
+export function rewriteMarkdownDocLinks(rawMarkdown, sourceFile, docsRoot, siteUrl = SITE_URL) {
+  const usesCrlf = rawMarkdown.includes('\r\n')
+  const normalized = usesCrlf ? rawMarkdown.replace(/\r\n/g, '\n') : rawMarkdown
+
+  const rewriteTarget = (href) => {
+    if (!href || /^(https?:|mailto:|#)/i.test(href)) return href
+    try {
+      const resolved = resolveDocLink(href, sourceFile, docsRoot)
+      if (!resolved.external && resolved.href.startsWith('/')) {
+        return `${siteUrl}${resolved.href}`
+      }
+      return resolved.href
+    } catch {
+      return href
+    }
+  }
+
+  const rewriteSequentialChildren = (raw, children) => {
+    if (!children || children.length === 0) return raw
+    let out = ''
+    let cursor = 0
+    for (const child of children) {
+      if (!child || typeof child.raw !== 'string' || child.raw.length === 0) continue
+      const idx = raw.indexOf(child.raw, cursor)
+      if (idx === -1) continue
+      const nextChild = rewriteToken(child)
+      out += raw.slice(cursor, idx) + nextChild
+      cursor = idx + child.raw.length
+    }
+    out += raw.slice(cursor)
+    return out
+  }
+
+  const rewriteToken = (token) => {
+    if (!token || typeof token.raw !== 'string') return ''
+    if (token.type === 'code' || token.type === 'codespan' || token.type === 'html') {
+      return token.raw
+    }
+    if (token.type === 'def') {
+      const nextHref = rewriteTarget(token.href)
+      return nextHref === token.href ? token.raw : replaceDefTarget(token.raw, nextHref)
+    }
+    if (token.type === 'link' || token.type === 'image') {
+      let raw = token.raw
+      if (token.tokens && token.tokens.length > 0) {
+        raw = rewriteSequentialChildren(raw, token.tokens)
+      }
+      // Autolinks and reference links do not carry an inline `(...)` destination at the end.
+      const nextHref = rewriteTarget(token.href)
+      if (nextHref !== token.href && raw.endsWith(')')) {
+        raw = replaceInlineLinkTarget(raw, nextHref)
+      }
+      return raw
+    }
+    if (token.type === 'list') {
+      return rewriteSequentialChildren(token.raw, token.items)
+    }
+    if (token.type === 'table') {
+      const cellChildren = [
+        ...(token.header || []).flatMap((cell) => cell.tokens || []),
+        ...(token.rows || []).flatMap((row) => row.flatMap((cell) => cell.tokens || [])),
+      ]
+      return rewriteSequentialChildren(token.raw, cellChildren)
+    }
+    if (token.tokens && token.tokens.length > 0) {
+      return rewriteSequentialChildren(token.raw, token.tokens)
+    }
+    return token.raw
+  }
+
+  const md = new Marked({ gfm: true, breaks: false })
+  const tokens = md.lexer(normalized)
+  const rewritten = rewriteSequentialChildren(normalized, tokens)
+  return usesCrlf ? rewritten.replace(/\n/g, '\r\n') : rewritten
 }
 
 function themeInitScript() {
@@ -597,7 +758,7 @@ export async function buildDocs({
   // Initialize Shiki dual-theme highlighter once per build
   const highlighter = await createHighlighter({
     themes: ['github-light-default', 'github-dark-default'],
-    langs: ['bash', 'ts', 'tsx', 'js', 'json', 'yaml', 'html', 'css', 'markdown'],
+    langs: ['bash', 'ts', 'tsx', 'js', 'json', 'jsonc', 'toml', 'yaml', 'html', 'css', 'markdown'],
   })
 
   try {
@@ -790,6 +951,19 @@ ${sitemapEntries
       `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
       'utf8',
     )
+
+    // Plain Markdown endpoints for direct AI agent fetching (zero HTML chrome)
+    const exportPlainAgentSetup = (locale, outRelPath) => {
+      const src = join(docsRoot, locale, 'tools', 'agent-setup.md')
+      if (!existsSync(src)) return
+      const raw = readFileSync(src, 'utf8')
+      const rewritten = rewriteMarkdownDocLinks(raw, src, docsRoot, siteUrl)
+      const dest = join(distRoot, outRelPath)
+      mkdirSync(dirname(dest), { recursive: true })
+      writeFileSync(dest, rewritten, 'utf8')
+    }
+    exportPlainAgentSetup('en', 'agent-setup.md')
+    exportPlainAgentSetup('zh-CN', join('zh-CN', 'agent-setup.md'))
 
     return {
       pageCount,

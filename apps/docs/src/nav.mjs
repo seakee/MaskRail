@@ -91,6 +91,7 @@ export const SIDEBAR = {
         { slug: 'tools/cli', label: 'MaskRail CLI' },
         { slug: 'tools/mcp', label: 'MaskRail MCP' },
         { slug: 'tools/agent-skill', label: 'Agent Skill' },
+        { slug: 'tools/agent-setup', label: 'Agent Auto-Setup' },
       ],
     },
     {
@@ -139,6 +140,7 @@ export const SIDEBAR = {
         { slug: 'tools/cli', label: 'MaskRail CLI' },
         { slug: 'tools/mcp', label: 'MaskRail MCP' },
         { slug: 'tools/agent-skill', label: 'Agent Skill' },
+        { slug: 'tools/agent-setup', label: 'Agent 自动配置' },
       ],
     },
     {
