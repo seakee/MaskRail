@@ -44,12 +44,43 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.doesNotMatch(headers, /^\/\*\.md$/m)
     assert.match(headers, /^\/agent-setup\.md$/m)
     assert.match(headers, /^\/zh-CN\/agent-setup\.md$/m)
+    assert.match(headers, /^\/llms\.txt$/m)
+    assert.match(headers, /^\/llms-full\.txt$/m)
+    assert.match(headers, /^\/zh-CN\/llms-full\.txt$/m)
     assert.match(headers, /X-Robots-Tag:\s*noindex/)
+
+    // Verify llmstxt.org endpoints & clean link rewriting
+    assert.equal(existsSync(join(tmpOut, 'llms.txt')), true)
+    assert.equal(existsSync(join(tmpOut, 'llms-full.txt')), true)
+    assert.equal(existsSync(join(tmpOut, 'zh-CN/llms-full.txt')), true)
+    const llmsTxt = readFileSync(join(tmpOut, 'llms.txt'), 'utf8')
+    const llmsFullEn = readFileSync(join(tmpOut, 'llms-full.txt'), 'utf8')
+    const llmsFullZh = readFileSync(join(tmpOut, 'zh-CN/llms-full.txt'), 'utf8')
+    assert.match(llmsTxt, /^# MaskRail Documentation/m)
+    assert.match(llmsTxt, /https:\/\/doc\.maskrail\.com\/llms-full\.txt/)
+    assert.match(llmsTxt, /https:\/\/doc\.maskrail\.com\/zh-CN\/llms-full\.txt/)
+    assert.match(llmsTxt, /## Optional/)
+    assert.match(llmsFullEn, /Canonical URL: https:\/\/doc\.maskrail\.com\/en\/tools\/mcp\//)
+    assert.doesNotMatch(llmsFullEn, /\]\(\.\/[a-z0-9-]+\.md\)/)
+    assert.doesNotMatch(llmsFullEn, /<!--[\s\S]*?-->/)
+    assert.match(llmsFullZh, /Canonical URL: https:\/\/doc\.maskrail\.com\/zh-CN\/tools\/mcp\//)
+    assert.doesNotMatch(llmsFullZh, /\]\(\.\/[a-z0-9-]+\.md\)/)
+    assert.doesNotMatch(llmsFullZh, /<!--[\s\S]*?-->/)
+
+    // Verify home page omits degenerate 1-item BreadcrumbList, exposes rel="describedby", and preserves dark theme init
+    const enHomeHtml = readFileSync(join(tmpOut, 'en/index.html'), 'utf8')
+    assert.match(enHomeHtml, /<link rel="describedby" type="text\/plain" href="https:\/\/doc\.maskrail\.com\/llms\.txt" \/>/)
+    assert.doesNotMatch(enHomeHtml, /"@type":"BreadcrumbList"/)
+    assert.match(enHomeHtml, /maskrail-docs-theme/)
+    const enSetupHtml = readFileSync(join(tmpOut, 'en/tools/agent-setup/index.html'), 'utf8')
+    assert.match(enSetupHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/doc\.maskrail\.com\/agent-setup\.md" \/>/)
+    assert.match(enSetupHtml, /"@type":"BreadcrumbList"/)
+
     const zhCliHtml = readFileSync(join(tmpOut, 'zh-CN/tools/cli/index.html'), 'utf8')
     assert.match(zhCliHtml, /<link rel="canonical" href="https:\/\/doc\.maskrail\.com\/zh-CN\/tools\/cli\/"/)
     assert.match(zhCliHtml, /hreflang="en" href="https:\/\/doc\.maskrail\.com\/en\/tools\/cli\/"/)
     assert.match(zhCliHtml, /class="code-copy-btn"/)
-
+    assert.match(zhCliHtml, /maskrail-docs-theme/)
     const searchIndex = JSON.parse(readFileSync(join(tmpOut, 'search-index.json'), 'utf8'))
     assert.equal(searchIndex.filter((e) => e.locale === 'en').length, 19)
     assert.equal(searchIndex.filter((e) => e.locale === 'zh-CN').length, 19)
@@ -118,4 +149,51 @@ test('rewriteMarkdownDocLinks uses marked lexer for titles, queries, nested fenc
   assert.match(output, /<!-- \[commented\]\(\.\/mcp\.md\) -->/)
   assert.match(output, /    \[indented-code\]\(\.\/mcp\.md\)/)
   assert.match(output, /    \[nested-fenced\]\(\.\/mcp\.md\)/)
+})
+
+test('rewriteMarkdownDocLinks bundle mode rewrites #fragments, expands reference links, and strips HTML comments outside code', () => {
+  const src = join(REAL_DOCS_DIR, 'en/tools/mcp.md')
+  const input = [
+    '<!-- internal note -->',
+    'Jump to [Exposed Tools](#exposed-tools) or [Skill][s].',
+    'Keep `<!-- code comment -->` untouched.',
+    '',
+    '[s]: ./agent-skill.md "Skill Guide"',
+  ].join('\n')
+
+  const output = rewriteMarkdownDocLinks(input, src, REAL_DOCS_DIR, 'https://doc.maskrail.com', {
+    canonicalDocUrl: 'https://doc.maskrail.com/en/tools/mcp/',
+    expandRefLinks: true,
+    stripHtmlComments: true,
+  })
+  assert.doesNotMatch(output, /internal note/)
+  assert.match(output, /\[Exposed Tools\]\(https:\/\/doc\.maskrail\.com\/en\/tools\/mcp\/#exposed-tools\)/)
+  assert.match(output, /\[Skill\]\(https:\/\/doc\.maskrail\.com\/en\/tools\/agent-skill\/ "Skill Guide"\)/)
+  assert.doesNotMatch(output, /^\[s\]:/m)
+  assert.match(output, /Keep `<!-- code comment -->` untouched\./)
+})
+
+test('escapes < inside JSON-LD blocks on pages whose headings or excerpts contain angle brackets', async () => {
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'maskrail-docs-jsonld-'))
+  const tmpDocs = join(tmpRoot, 'docs')
+  const tmpOut = join(tmpRoot, 'dist')
+  try {
+    cpSync(REAL_DOCS_DIR, tmpDocs, { recursive: true })
+    const cliPath = join(tmpDocs, 'en/tools/cli.md')
+    const orig = readFileSync(cliPath, 'utf8')
+    writeFileSync(
+      cliPath,
+      orig.replace(/^# .+$/m, '# CLI <script> & Redaction'),
+      'utf8',
+    )
+    await buildDocs({ docsDir: tmpDocs, outDir: tmpOut })
+    const html = readFileSync(join(tmpOut, 'en/tools/cli/index.html'), 'utf8')
+    const match = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)
+    assert.ok(match, 'JSON-LD script should exist')
+    assert.doesNotMatch(match[1], /<script/i)
+    assert.match(match[1], /\\u003cscript/)
+    assert.doesNotThrow(() => JSON.parse(match[1]))
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true })
+  }
 })

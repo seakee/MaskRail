@@ -114,12 +114,18 @@ function extractPlainExcerpt(markdown) {
         !l.startsWith('```') &&
         !l.startsWith('---'),
     )
-  const first = lines[0] || ''
-  return first
+  const cleaned = (lines[0] || '')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
     .replace(/[`*_]/g, '')
-    .slice(0, 160)
     .trim()
+  if (cleaned.length <= 160) return cleaned
+  const slice = cleaned.slice(0, 160)
+  const sentenceEnd = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('。'))
+  if (sentenceEnd >= 60) {
+    return slice.slice(0, sentenceEnd + 1).trim()
+  }
+  const wordEnd = slice.lastIndexOf(' ')
+  return `${(wordEnd >= 80 ? slice.slice(0, wordEnd) : slice).trim()}…`
 }
 
 function extractSearchBody(markdown) {
@@ -272,12 +278,32 @@ function replaceDefTarget(rawDef, nextHref) {
   return `${rawDef.slice(0, colonIdx + 2)}${leadingWs}${formatted}${trailing}`
 }
 
-export function rewriteMarkdownDocLinks(rawMarkdown, sourceFile, docsRoot, siteUrl = SITE_URL) {
+function formatMarkdownTitle(title) {
+  if (!title) return ''
+  return ` "${String(title).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+}
+
+export function rewriteMarkdownDocLinks(
+  rawMarkdown,
+  sourceFile,
+  docsRoot,
+  siteUrl = SITE_URL,
+  options = {},
+) {
+  const {
+    canonicalDocUrl = null,
+    expandRefLinks = false,
+    stripHtmlComments = false,
+  } = options
   const usesCrlf = rawMarkdown.includes('\r\n')
   const normalized = usesCrlf ? rawMarkdown.replace(/\r\n/g, '\n') : rawMarkdown
 
   const rewriteTarget = (href) => {
-    if (!href || /^(https?:|mailto:|#)/i.test(href)) return href
+    if (!href) return href
+    if (href.startsWith('#')) {
+      return canonicalDocUrl ? `${canonicalDocUrl}${href}` : href
+    }
+    if (/^(https?:|mailto:)/i.test(href)) return href
     try {
       const resolved = resolveDocLink(href, sourceFile, docsRoot)
       if (!resolved.external && resolved.href.startsWith('/')) {
@@ -307,10 +333,14 @@ export function rewriteMarkdownDocLinks(rawMarkdown, sourceFile, docsRoot, siteU
 
   const rewriteToken = (token) => {
     if (!token || typeof token.raw !== 'string') return ''
-    if (token.type === 'code' || token.type === 'codespan' || token.type === 'html') {
+    if (token.type === 'code' || token.type === 'codespan') {
       return token.raw
     }
+    if (token.type === 'html') {
+      return stripHtmlComments ? token.raw.replace(/<!--[\s\S]*?-->/g, '') : token.raw
+    }
     if (token.type === 'def') {
+      if (expandRefLinks) return ''
       const nextHref = rewriteTarget(token.href)
       return nextHref === token.href ? token.raw : replaceDefTarget(token.raw, nextHref)
     }
@@ -319,8 +349,17 @@ export function rewriteMarkdownDocLinks(rawMarkdown, sourceFile, docsRoot, siteU
       if (token.tokens && token.tokens.length > 0) {
         raw = rewriteSequentialChildren(raw, token.tokens)
       }
-      // Autolinks and reference links do not carry an inline `(...)` destination at the end.
       const nextHref = rewriteTarget(token.href)
+      // Autolinks do not end with `)` or `]`; reference links end with `]`.
+      if (expandRefLinks && !raw.endsWith(')') && raw.endsWith(']')) {
+        const isImage = token.type === 'image'
+        const innerLabel =
+          token.tokens && token.tokens.length > 0
+            ? rewriteSequentialChildren(token.text || '', token.tokens)
+            : token.text || ''
+        const formattedHref = /\s/.test(nextHref) ? `<${nextHref}>` : nextHref
+        return `${isImage ? '!' : ''}[${innerLabel}](${formattedHref}${formatMarkdownTitle(token.title)})`
+      }
       if (nextHref !== token.href && raw.endsWith(')')) {
         raw = replaceInlineLinkTarget(raw, nextHref)
       }
@@ -344,7 +383,10 @@ export function rewriteMarkdownDocLinks(rawMarkdown, sourceFile, docsRoot, siteU
 
   const md = new Marked({ gfm: true, breaks: false })
   const tokens = md.lexer(normalized)
-  const rewritten = rewriteSequentialChildren(normalized, tokens)
+  let rewritten = rewriteSequentialChildren(normalized, tokens)
+  if (expandRefLinks || stripHtmlComments) {
+    rewritten = rewritten.replace(/\n{3,}/g, '\n\n').trimEnd() + '\n'
+  }
   return usesCrlf ? rewritten.replace(/\n/g, '\r\n') : rewritten
 }
 
@@ -384,44 +426,51 @@ function renderDocPage({
   const switchLangHref = slugToUrl(otherLocale, slug)
   const fullTitle = slug === 'index' ? ui.siteTitle : `${title} — ${ui.siteTitle}`
 
+  const jsonLdGraph = [
+    {
+      '@type': 'WebPage',
+      name: fullTitle,
+      url: canonicalUrl,
+      inLanguage: ui.langAttr,
+      description,
+      isPartOf: {
+        '@type': 'WebSite',
+        name: ui.siteTitle,
+        url: `${siteUrl}/${locale}/`,
+      },
+    },
+    ...(slug === 'index'
+      ? []
+      : [
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              {
+                '@type': 'ListItem',
+                position: 1,
+                name: ui.siteTitle,
+                item: `${siteUrl}/${locale}/`,
+              },
+              {
+                '@type': 'ListItem',
+                position: 2,
+                name: title,
+                item: canonicalUrl,
+              },
+            ],
+          },
+        ]),
+  ]
+
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'WebPage',
-        name: fullTitle,
-        url: canonicalUrl,
-        inLanguage: ui.langAttr,
-        description,
-        isPartOf: {
-          '@type': 'WebSite',
-          name: ui.siteTitle,
-          url: `${siteUrl}/${locale}/`,
-        },
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: ui.siteTitle,
-            item: `${siteUrl}/${locale}/`,
-          },
-          ...(slug === 'index'
-            ? []
-            : [
-                {
-                  '@type': 'ListItem',
-                  position: 2,
-                  name: title,
-                  item: canonicalUrl,
-                },
-              ]),
-        ],
-      },
-    ],
+    '@graph': jsonLdGraph,
   }
+
+  const markdownTwinHref =
+    slug === 'tools/agent-setup'
+      ? `${siteUrl}${locale === 'zh-CN' ? '/zh-CN/agent-setup.md' : '/agent-setup.md'}`
+      : null
 
   const sidebarHtml = SIDEBAR[locale]
     .map(
@@ -501,6 +550,8 @@ function renderDocPage({
     <link rel="alternate" hreflang="en" href="${escapeHtml(enUrl)}" />
     <link rel="alternate" hreflang="zh-CN" href="${escapeHtml(zhUrl)}" />
     <link rel="alternate" hreflang="x-default" href="${escapeHtml(enUrl)}" />
+    <link rel="describedby" type="text/plain" href="${escapeHtml(siteUrl)}/llms.txt" />
+    ${markdownTwinHref ? `<link rel="alternate" type="text/markdown" href="${escapeHtml(markdownTwinHref)}" />` : ''}
     <meta property="og:type" content="article" />
     <meta property="og:site_name" content="MaskRail Docs" />
     <meta property="og:locale" content="${locale === 'zh-CN' ? 'zh_CN' : 'en_US'}" />
@@ -510,7 +561,7 @@ function renderDocPage({
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="${escapeHtml(fullTitle)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
-    <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
+    <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
     <link rel="stylesheet" href="/assets/docs.css" />
     ${themeInitScript()}
   </head>
@@ -630,12 +681,13 @@ function renderGatewayHtml(siteUrl) {
     <link rel="alternate" hreflang="en" href="${escapeHtml(siteUrl)}/en/" />
     <link rel="alternate" hreflang="zh-CN" href="${escapeHtml(siteUrl)}/zh-CN/" />
     <link rel="alternate" hreflang="x-default" href="${escapeHtml(siteUrl)}/en/" />
+    <link rel="describedby" type="text/plain" href="${escapeHtml(siteUrl)}/llms.txt" />
     <link rel="stylesheet" href="/assets/docs.css" />
     <script>
       (() => {
         try {
           const ua = navigator.userAgent || '';
-          const isBot = /bot|crawl|spider|slurp|bingpreview|mediapartners|facebookexternalhit|twitterbot|linkedinbot|discordbot|slackbot/i.test(ua);
+          const isBot = /bot|crawl|spider|slurp|bingpreview|mediapartners|facebookexternalhit|twitterbot|linkedinbot|discordbot|slackbot|googleother|google-extended|claude-user|claude-searchbot|perplexity-user|mistralai-user|meta-externalagent|meta-externalfetcher/i.test(ua);
           if (!isBot) {
             const saved = window.localStorage.getItem('maskrail-docs-lang');
             const primary = ((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
@@ -964,6 +1016,87 @@ ${sitemapEntries
     }
     exportPlainAgentSetup('en', 'agent-setup.md')
     exportPlainAgentSetup('zh-CN', join('zh-CN', 'agent-setup.md'))
+
+    // Build llmstxt.org compliant /llms.txt plus lossless per-locale /llms-full.txt & /zh-CN/llms-full.txt
+    const entryByLocaleAndSlug = new Map(
+      searchIndex.map((entry) => {
+        const rel = entry.url.replace(new RegExp(`^/${entry.locale}/`), '').replace(/\/$/, '')
+        return [`${entry.locale}:${rel || 'index'}`, entry]
+      }),
+    )
+
+    const renderLlmsSectionLinks = (locale) =>
+      SIDEBAR[locale]
+        .map((group) => {
+          const lines = group.items.map((item) => {
+            const entry = entryByLocaleAndSlug.get(`${locale}:${item.slug}`)
+            const url = `${siteUrl}${slugToUrl(locale, item.slug)}`
+            const summary = entry?.excerpt ? `: ${entry.excerpt}` : ''
+            return `- [${item.label}](${url})${summary}`
+          })
+          return `### ${group.title}\n\n${lines.join('\n')}`
+        })
+        .join('\n\n')
+
+    const enDocCount = SIDEBAR.en.flatMap((group) => group.items).length
+    const zhDocCount = SIDEBAR['zh-CN'].flatMap((group) => group.items).length
+    const llmsTxt = `# MaskRail Documentation
+
+> Open-source local-first redaction engine and developer documentation for text, image, and PDF sanitization in browsers, Node.js, CLI, and MCP.
+
+MaskRail runs entirely locally in the browser or on disk without uploading raw logs, configs, images, or PDFs.
+
+## Machine-Readable Endpoints & Core Resources
+
+- [Full English Documentation (single Markdown)](${siteUrl}/llms-full.txt): Complete concatenation of all ${enDocCount} English documentation pages with absolute links
+- [Agent Auto-Setup Spec (English Markdown)](${siteUrl}/agent-setup.md): Execution protocol for AI coding agents to configure @maskrail/mcp and the maskrail-local-redaction skill
+- [MaskRail Web Workbench](https://www.maskrail.com/): Browser-local text, image, and PDF redaction application
+- [GitHub Repository](https://github.com/seakee/MaskRail): Open-source monorepo (AGPL-3.0-only) publishing @maskrail/core, @maskrail/rules, @maskrail/image-redactor-core, @maskrail/pdf-redactor-core, @maskrail/local-files, @maskrail/cli, and @maskrail/mcp
+
+## English Documentation
+
+${renderLlmsSectionLinks('en')}
+
+## Optional
+
+- [Full Simplified Chinese Documentation (single Markdown)](${siteUrl}/zh-CN/llms-full.txt): 完整简体中文 ${zhDocCount} 篇开源文档聚合版
+- [Agent Auto-Setup Spec (Simplified Chinese Markdown)](${siteUrl}/zh-CN/agent-setup.md): 面向 AI 编程助手的简体中文自动配置规范
+
+${renderLlmsSectionLinks('zh-CN')}
+`
+    writeFileSync(join(distRoot, 'llms.txt'), llmsTxt, 'utf8')
+
+    const buildLocaleLlmsFull = (locale, outRelPath, headingTitle, introLine) => {
+      const flatNav = SIDEBAR[locale].flatMap((group) => group.items)
+      const sections = flatNav.map((item) => {
+        const src = join(docsRoot, locale, `${item.slug}.md`)
+        const raw = readFileSync(src, 'utf8')
+        const canonicalDocUrl = `${siteUrl}${slugToUrl(locale, item.slug)}`
+        const sanitized = rewriteMarkdownDocLinks(raw, src, docsRoot, siteUrl, {
+          canonicalDocUrl,
+          expandRefLinks: true,
+          stripHtmlComments: true,
+        }).trim()
+        return `---\n\nCanonical URL: ${canonicalDocUrl}\n\n${sanitized}`
+      })
+      const fullDoc = `# ${headingTitle}\n\n> ${introLine}\n\n${sections.join('\n\n')}\n`
+      const dest = join(distRoot, outRelPath)
+      mkdirSync(dirname(dest), { recursive: true })
+      writeFileSync(dest, fullDoc, 'utf8')
+    }
+
+    buildLocaleLlmsFull(
+      'en',
+      'llms-full.txt',
+      'MaskRail Open-Source Documentation (Full English)',
+      'Complete English documentation for MaskRail local-first redaction core, rules, image/PDF engines, CLI, MCP, and Agent Skill.',
+    )
+    buildLocaleLlmsFull(
+      'zh-CN',
+      join('zh-CN', 'llms-full.txt'),
+      'MaskRail 开源文档完整版（简体中文）',
+      'MaskRail 本地优先脱敏核心、规则库、图片/PDF 引擎、CLI、MCP 与 Agent Skill 完整简体中文文档。',
+    )
 
     return {
       pageCount,

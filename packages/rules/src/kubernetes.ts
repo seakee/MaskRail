@@ -15,7 +15,7 @@ export const kubernetesPack: RulePack = {
       category: 'credential',
       pattern: /(?:^|\n)kind:\s*Secret\b[\s\S]{0,2000}?(?=\n---|\nkind:|\napiVersion:|\s*$)/gi,
       placeholder: 'KUBERNETES_SECRET',
-      priority: 90,
+      priority: 115,
       preserve: 'none',
       examples: ['kind: Secret\\ndata:\\n  password: c2VjcmV0MTIz'],
     },

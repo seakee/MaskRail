@@ -22,6 +22,13 @@ function replaceQuotedField(value: string, replacement: string) {
   return value.replace(/(:\s*")([\s\S]*)(")$/i, `$1${replacement}$3`)
 }
 
+function replaceEnvSecretLine(value: string, index: number) {
+  return value.replace(
+    /^(\n?[^=\s]+\s*=\s*)(?:(["'])([\s\S]+)\2|(.+))$/,
+    (_, prefix: string, quote = '') => `${prefix}${quote}${token('ENV_SECRET', index)}${quote}`,
+  )
+}
+
 function digitsOnly(value: string) {
   return value.replace(/\D/g, '')
 }
@@ -42,9 +49,9 @@ const replacements: Record<string, Replacement> = {
   'basic-auth-header': (value, index) =>
     value.replace(/(Authorization\s*:\s*Basic\s+).+/i, `$1[REDACTED_BASIC_AUTH_${index}]`),
   'bearer-token': (value, index) => value.replace(/Bearer\s+.+/i, `Bearer [REDACTED_BEARER_TOKEN_${index}]`),
-  'cookie-header': (value, index) => value.replace(/(Cookie\s*:\s*)(.+)/i, `$1[REDACTED_COOKIE_${index}]`),
+  'cookie-header': (value, index) => value.replace(/((?:Set-)?Cookie\s*:\s*)(.+)/i, `$1[REDACTED_COOKIE_${index}]`),
   'private-key-block': (_value, index) => `[REDACTED_PRIVATE_KEY_${index}]`,
-  'env-secret-line': assigned('ENV_SECRET'),
+  'env-secret-line': replaceEnvSecretLine,
   'structured-secret-field': assigned('SECRET_FIELD'),
   'oauth-client-secret': assigned('OAUTH_CLIENT_SECRET'),
   'session-id': assigned('SESSION_ID'),
@@ -55,7 +62,10 @@ const replacements: Record<string, Replacement> = {
   'cloudflare-api-token': assigned('CLOUDFLARE_API_TOKEN'),
   'sentry-auth-token': assigned('SENTRY_AUTH_TOKEN'),
   'npmrc-auth-token': (value, index) =>
-    value.replace(/(:_authToken\s*=\s*)[A-Za-z0-9._-]+/i, `$1${token('NPM_AUTH_TOKEN', index)}`),
+    value.replace(
+      /(:_authToken\s*=\s*["']?)[A-Za-z0-9+/=._-]+(["']?)/i,
+      `$1${token('NPM_AUTH_TOKEN', index)}$2`,
+    ),
   'google-service-account-private-key': (value, index) =>
     replaceQuotedField(value, token('GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY', index)),
   'google-service-account-client-email': (value) =>
@@ -76,8 +86,11 @@ const replacements: Record<string, Replacement> = {
   'anthropic-api-key': (value, index) =>
     value.startsWith('sk-ant-') ? `sk-ant-[REDACTED_ANTHROPIC_API_KEY_${index}]` : token('ANTHROPIC_API_KEY', index),
   'stripe-secret-key': (value, index) =>
-    value.replace(/^(sk|rk)_(live|test)_/i, `$1_$2_[REDACTED_STRIPE_SECRET_KEY_${index}]`),
-  'slack-token': (value, index) => value.replace(/^(xox[a-z]-)/i, `$1[REDACTED_SLACK_TOKEN_${index}]`),
+    value.replace(/^((?:sk|rk)_(?:live|test)_).+$/i, `$1[REDACTED_STRIPE_SECRET_KEY_${index}]`),
+  'slack-token': (value, index) => value.replace(/^(xox[a-z]-).+$/i, `$1[REDACTED_SLACK_TOKEN_${index}]`),
+  'mcp-server-token': assigned('MCP_TOKEN'),
+  'ai-tool-session-id': assigned('AI_TOOL_SESSION_ID'),
+  'mcp-config-command-env': assigned('MCP_ENV_SECRET'),
   'payment-card-number': (value, index) => `[REDACTED_CARD_${index}_LAST4_${digitsOnly(value).slice(-4)}]`,
 }
 
