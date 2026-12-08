@@ -1,12 +1,9 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Link } from './components/AppLink'
 import { BrandMark } from './components/BrandMark'
-import { githubUrl, stripBasePath, withBasePath } from './config'
+import { getDocsSiteUrl, getOfficialSiteUrl, githubUrl, stripBasePath, withBasePath } from './config'
 import { supportedLocales, useI18n, type Locale, type MessageKey } from './i18n'
 import { notFoundRoute, routes } from './routes'
-
-const DOCS_SITE_URL = 'https://doc.maskrail.com'
-
 function normalizePath(pathname: string) {
   const appPath = stripBasePath(pathname)
   if (appPath.length > 1 && appPath.endsWith('/')) {
@@ -101,8 +98,8 @@ function App() {
   }, [locale, path, route, routeExists, t])
 
   const Page = route.component
-  const docsOnlineHref = locale === 'zh-CN' ? `${DOCS_SITE_URL}/zh-CN/` : `${DOCS_SITE_URL}/en/`
-
+  const officialSiteHref = getOfficialSiteUrl(locale)
+  const docsOnlineHref = getDocsSiteUrl(locale)
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
@@ -258,17 +255,46 @@ function App() {
           </div>
 
           <div className="footer-links">
-            <Link href="/docs">{t('nav.docs')}</Link>
-            <a href={docsOnlineHref} target="_blank" rel="noopener noreferrer">
-              doc.maskrail.com
-            </a>
             <Link href="/privacy">{t('nav.privacy')}</Link>
             <Link href="/security">{t('nav.security')}</Link>
             <Link href="/self-hosting">{t('nav.selfHosting')}</Link>
             <Link href="/how-local-processing-works">{t('nav.localProcessing')}</Link>
+            {officialSiteHref || docsOnlineHref || githubUrl ? (
+              <span className="footer-sep" aria-hidden="true">
+                ·
+              </span>
+            ) : null}
+            {officialSiteHref ? (
+              <a
+                className="footer-ext-link"
+                href={officialSiteHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('nav.officialSite')}
+                <span aria-hidden="true">↗</span>
+              </a>
+            ) : null}
+            {docsOnlineHref ? (
+              <a
+                className="footer-ext-link"
+                href={docsOnlineHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('nav.onlineDocs')}
+                <span aria-hidden="true">↗</span>
+              </a>
+            ) : null}
             {githubUrl ? (
-              <a href={githubUrl} target="_blank" rel="noopener noreferrer">
+              <a
+                className="footer-ext-link"
+                href={githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {t('common.github')}
+                <span aria-hidden="true">↗</span>
               </a>
             ) : null}
           </div>

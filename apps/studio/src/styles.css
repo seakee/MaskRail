@@ -451,6 +451,22 @@ main {
   color: var(--text);
 }
 
+.footer-sep {
+  color: var(--border-strong);
+  user-select: none;
+}
+
+.footer-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+
+.footer-ext-link span[aria-hidden='true'] {
+  font-size: 0.76em;
+  opacity: 0.72;
+}
+
 /* Shared Buttons, Badges, Panels */
 .button {
   display: inline-flex;
@@ -1635,6 +1651,24 @@ main {
   background: var(--primary-soft);
   color: var(--primary-ink);
   font-weight: 600;
+}
+
+.docs-sidebar-ext {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.65rem 0.2rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--primary-ink);
+}
+
+.docs-sidebar-ext:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .docs-article pre,

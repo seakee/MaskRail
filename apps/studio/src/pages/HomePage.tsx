@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from '../components/AppLink'
-import { githubUrl } from '../config'
+import { getOfficialSiteUrl } from '../config'
 import { useI18n, type MessageKey } from '../i18n'
 
 type ToolCard = {
@@ -114,8 +114,8 @@ const sensitiveTypeKeys = [
 ] as const satisfies readonly MessageKey[]
 
 export function HomePage() {
-  const { t } = useI18n()
-
+  const { locale, t } = useI18n()
+  const officialSiteHref = getOfficialSiteUrl(locale)
   return (
     <>
       <section className="home-hero">
@@ -130,9 +130,17 @@ export function HomePage() {
             <Link href="/image-redactor" className="button">
               {t('nav.image')}
             </Link>
-            {githubUrl ? (
-              <a href={githubUrl} target="_blank" rel="noopener noreferrer" className="button">
-                {t('common.github')}
+            <Link href="/pdf-redactor" className="button">
+              {t('nav.pdf')}
+            </Link>
+            {officialSiteHref ? (
+              <a
+                href={officialSiteHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="button"
+              >
+                {t('nav.officialSite')} ↗
               </a>
             ) : null}
           </div>

@@ -1,12 +1,14 @@
 import { Link } from '../components/AppLink'
 import { PageHeader } from '../components/PageHeader'
+import { getDocsSiteUrl } from '../config'
 import { docsTopicOrder, getDocsTopics, relatedDocsLinks, type DocsTopicId } from '../content/docsTopics'
 import { useI18n } from '../i18n'
 
 function DocsLayout({ topicId }: { topicId: DocsTopicId }) {
-  const { locale } = useI18n()
+  const { locale, t } = useI18n()
   const topics = getDocsTopics(locale)
   const topic = topics[topicId]
+  const docsOnlineHref = getDocsSiteUrl(locale)
 
   return (
     <>
@@ -21,6 +23,17 @@ function DocsLayout({ topicId }: { topicId: DocsTopicId }) {
               </Link>
             ))}
           </nav>
+          {docsOnlineHref ? (
+            <a
+              className="docs-sidebar-ext"
+              href={docsOnlineHref}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span>{t('docs.fullOnlineDocs')}</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          ) : null}
         </aside>
 
         <article className="content-card docs-article">

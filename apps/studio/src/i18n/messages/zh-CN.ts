@@ -27,9 +27,11 @@ export const zhCNMessages = {
     'nav.selfHosting': '自部署',
     'nav.localProcessing': '本地处理',
     'nav.docs': '文档',
+    'nav.onlineDocs': '在线文档',
+    'nav.officialSite': '官方在线版',
     'nav.tools': '工具',
     'nav.start': '开始脱敏',
-
+    'docs.fullOnlineDocs': '完整在线文档',
     'seo.home.title': 'MaskRail — 浏览器本地文本、图片与 PDF 脱敏工具',
     'seo.home.description': '开源文本、图片与 PDF 脱敏工具，在浏览器本地运行。无需上传、无需账号、可自部署。',
     'seo.log.title': '日志脱敏 — MaskRail',

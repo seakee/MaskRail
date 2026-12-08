@@ -25,9 +25,11 @@ export const enMessages = {
     'nav.selfHosting': 'Self-hosting',
     'nav.localProcessing': 'Local Processing',
     'nav.docs': 'Docs',
+    'nav.onlineDocs': 'Online Docs',
+    'nav.officialSite': 'Official Site',
     'nav.tools': 'Tools',
     'nav.start': 'Start redacting',
-
+    'docs.fullOnlineDocs': 'Full Online Docs',
     'seo.home.title': 'MaskRail — Browser-local text, image & PDF redaction',
     'seo.home.description': 'Open-source text, image, and PDF redaction tools that run locally in your browser. No upload. No account. Self-hostable.',
     'seo.log.title': 'Log Sanitizer — MaskRail',
