@@ -2,6 +2,8 @@
 
 Start here when you want to understand how MaskRail works, how to run it, or how to extend its redaction rules.
 
+> **Try MaskRail online**: Open **[www.maskrail.com](https://www.maskrail.com)** ([Text](https://www.maskrail.com) · [Image](https://www.maskrail.com/image/) · [PDF](https://www.maskrail.com/pdf/))—everything runs locally in your browser with zero uploads.
+
 ## Product
 
 - [Capabilities](./product/capabilities.md)

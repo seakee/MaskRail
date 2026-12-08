@@ -2,6 +2,8 @@
 
 如果你想了解 MaskRail 如何工作、如何部署，或如何扩展脱敏规则，可以从这里开始。
 
+> **直接在线使用**：前往 **[www.maskrail.com](https://www.maskrail.com/zh-cn/)**（[文本脱敏](https://www.maskrail.com/zh-cn/) · [图片打码](https://www.maskrail.com/zh-cn/image/) · [PDF 脱敏](https://www.maskrail.com/zh-cn/pdf/)），所有处理均在本地浏览器内完成，0 数据上传。
+
 ## 产品
 
 - [功能能力](./product/capabilities.md)
