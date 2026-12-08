@@ -1,6 +1,6 @@
 {
   "name": "@maskrail/local-files",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "description": "Local UTF-8 file scanning, redaction, and MASKRAIL_ALLOWED_ROOTS boundary enforcement shared by MaskRail CLI and MCP.",
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -28,6 +28,7 @@
   },
   "files": [
     "src/index.js",
+    "src/config.js",
     "src/index.d.ts",
     "README.md",
     "LICENSE"

@@ -26,13 +26,16 @@ Add MaskRail to your MCP client configuration (Claude Code, Cursor, Codex, Winds
 
 | Tool | Read-Only | Description |
 | --- | --- | --- |
-| `scan_file` | Yes | Scan a local UTF-8 file and return finding counts, risk levels, and rule summary only |
-| `redact_file` | No | Write a sanitized copy to `outputPath` without overwriting the source file (or existing destination unless `overwrite: true`) |
+| `scan_file` | Yes | Scan a local UTF-8 file and return finding counts, risk levels, rule summary, and config metadata only |
+| `redact_file` | No | Atomically write a sanitized copy to `outputPath` without overwriting the source file (or existing destination unless `overwrite: true`) |
+| `scan_directory` | Yes | Recursively scan local UTF-8 files under `inputDir` by path (skips symlinks, `.git`, `node_modules`, binary, invalid UTF-8, and oversized files) |
+| `redact_directory` | No | Recursively redact local UTF-8 files from `inputDir` into a separate `outputDir` (hard-excludes `outputDir`, refuses `outputDir === inputDir`) |
 | `list_rule_packs` | Yes | List built-in MaskRail rule packs and rule counts |
 
 ## Privacy & Protocol
 
 - Runs 100% locally over stdio JSON-RPC (newline-delimited); supports MCP protocol versions `2024-11-05`, `2025-03-26`, `2025-06-18`, and `2025-11-25`.
+- Never auto-discovers workspace `maskrail.config.json` files (`allowAutoDiscovery: false`); configs must be explicitly passed via `configPath` within `MASKRAIL_ALLOWED_ROOTS`.
 - Never returns raw secret values or raw file content in tool responses.
 - Tool-level validation and path-boundary failures return standard MCP `{ isError: true, content: [...] }` responses so agents can recover safely.
 

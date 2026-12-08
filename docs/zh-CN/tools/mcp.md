@@ -189,15 +189,24 @@ pnpm mcp
 
 ## 暴露的工具
 
+全部工具均严格基于**本地路径**或规则元数据工作，不提供任何接收或返回原始文本的工具：
+
 | 工具名 | 只读标记 | 说明 |
 | --- | --- | --- |
-| `scan_file` | `readOnlyHint: true` | 扫描本地 UTF-8 文本文件（支持可选 `rulePackIds`、`locale`、`regions`），仅返回文件路径、命中数量、风险级别与规则摘要 |
-| `redact_file` | `readOnlyHint: false` | 将脱敏后的文本写入新的 `outputPath`（支持可选 `rulePackIds`、`locale`、`regions`）并返回摘要元数据；默认拒绝覆盖原文件或已有目标（除非传入 `overwrite: true`） |
+| `scan_file` | `readOnlyHint: true` | 扫描单个本地 UTF-8 文本文件（支持可选 `rulePackIds`、`locale`、`regions`、`configPath`、`maxBytes`、`minRisk`），仅返回文件路径、命中数量、风险级别、规则与配置摘要 |
+| `redact_file` | `readOnlyHint: false` | 单次读取并以原子临时文件写入新的 `outputPath`（支持可选 `overwrite`、`rulePackIds`、`locale`、`regions`、`configPath`、`maxBytes`、`minRisk`），默认拒绝覆盖原文件或已有目标 |
+| `scan_directory` | `readOnlyHint: true` | 按路径递归扫描目录中的本地 UTF-8 文本文件（支持可选 `glob`、`rulePackIds`、`locale`、`regions`、`configPath`、`maxBytes`、`minRisk`），跳过符号链接、`.git`、`node_modules`、二进制/非法 UTF-8/超大文件，仅返回聚合与单文件元数据摘要 |
+| `redact_directory` | `readOnlyHint: false` | 按路径递归脱敏 `inputDir` 到独立的 `outputDir`（支持可选 `glob`、`overwrite`、`rulePackIds`、`locale`、`regions`、`configPath`、`maxBytes`、`minRisk`），强制排除 `outputDir` 自身且禁止 `outputDir === inputDir` |
 | `list_rule_packs` | `readOnlyHint: true` | 列出内置规则包 ID、名称、作用域（`global`/`regional`）、区域、语言、默认状态与规则数 |
+
+## 配置信任边界与目录批处理安全
+
+- **禁止静默信任仓库配置（`allowAutoDiscovery: false`）**：MCP 服务端始终关闭配置文件自动发现，绝不会因为目标目录或工作目录内存在 `maskrail.config.json` / `.maskrailrc.json` 就自动生效豁免或关闭规则。只有调用方显式传入 `configPath`（严格限定 `.json` 且受 `MASKRAIL_ALLOWED_ROOTS` 约束）时才会加载，并在返回结果中始终透明报告 `configPath`、`allowlistedCount`、`disabledPackIds`、`disabledRuleIds` 与 `customRuleCount`。
+- **目录批处理防护**：`scan_directory` 与 `redact_directory` 自动跳过所有符号链接（计入 `skippedSymlinks`），强制排除 `.git`、`node_modules` 与 `outputDir` 物理目录，干净跳过二进制（NUL 检测）、损坏 UTF-8 及超过 `maxBytes`（默认 `10 MiB`、硬顶 `50 MiB`）的文件，且对多级新建输出目录先校验存在祖先路径再创建。
 
 ## 隐私与协议说明
 
-- **仅返回元数据，不返回原始敏感命中值**：所有工具接收本地文件路径而非原始文本，返回体仅包含输入/输出路径、计数和规则摘要（注意文件路径本身若含用户名或内部项目名仍可能具有一定敏感性；脱敏后的输出文件在对外分享前仍建议人工复核）。
-- **协议兼容性**：采用标准换行分隔 JSON-RPC 2.0 over stdio，支持 `initialize`（兼容 `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25` 协议版本协商）、`tools/list`、`tools/call` 与 `ping`。
-- **规范错误处理**：路径越界、文件不存在、目标文件已存在等工具级校验错误会返回标准 MCP `{ isError: true, content: [...] }`，便于模型安全识别并修正调用，而不会导致服务端异常退出。
+- **仅返回元数据，不返回原始敏感命中值**：所有工具接收本地文件或目录路径而非原始文本，返回体仅包含输入/输出路径、计数、规则摘要与配置透明度字段（注意文件路径本身若含用户名或内部项目名仍可能具有一定敏感性；脱敏后的输出文件在对外分享前仍建议人工复核）。
+- **协议兼容性**：采用标准换行分隔 JSON-RPC 2.0 over stdio（stdout 零日志噪音），支持 `initialize`（兼容 `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25` 协议版本协商）、`tools/list`、`tools/call` 与 `ping`。
+- **规范错误处理**：路径越界、文件不存在、目标文件已存在、二进制或非法配置等工具级校验错误会返回标准 MCP `{ isError: true, content: [...] }`，便于模型安全识别并修正调用，而不会导致服务端异常退出。
 - **推荐搭配 Skill**：配合 [Agent Skill（`maskrail-local-redaction`）](./agent-skill.md) 与 [Agent 自动安装配置指南](./agent-setup.md) 使用，可引导助手先调用本地脱敏再分析问题。

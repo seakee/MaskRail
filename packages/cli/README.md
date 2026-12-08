@@ -13,8 +13,14 @@ npx -y @maskrail/cli scan --in ./server.log
 # Redact into a sanitized local copy
 npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
 
-# Select specific rule packs
-npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log --packs general,ai-api,github
+# Redact piped stdin (macOS clipboard one-liner)
+pbpaste | npx -y @maskrail/cli redact --stdin | pbcopy
+
+# CI / pre-commit gate (exit 0 clean, 2 findings, 1 error)
+npx -y @maskrail/cli scan --dir ./logs --fail-on-findings --min-risk high
+
+# Batch redact a directory
+npx -y @maskrail/cli redact --dir ./logs --out-dir ./logs-sanitized --glob "**/*.log"
 
 # List built-in rule packs
 npx -y @maskrail/cli rule-packs

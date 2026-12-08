@@ -4,10 +4,11 @@ Local UTF-8 file scanning, redaction, and symlink-safe directory boundary checks
 
 ## Features
 
-- Scans and redacts local UTF-8 files using `@maskrail/core` and `@maskrail/rules`.
-- Enforces realpath-resolved `MASKRAIL_ALLOWED_ROOTS` directory boundaries for both input and output paths, blocking symlink escapes.
-- Refuses to overwrite the source file or an existing destination unless `overwrite: true` is explicitly passed.
-- Returns counts and rule summaries without printing raw sensitive values.
+- Single-read UTF-8 `Buffer` pipeline with size caps (10 MiB default / 50 MiB hard cap), NUL binary probe, and fatal UTF-8 validation.
+- Enforces realpath-resolved `MASKRAIL_ALLOWED_ROOTS` directory boundaries for input, output (including multi-level new directories), and config paths, blocking symlink escapes.
+- Atomic file writes via same-directory `0600` temp file + `rename`; refuses to overwrite the source file or an existing destination unless `overwrite: true` is explicitly passed.
+- Supports in-memory content redaction (`scanTextContent`/`redactTextContent`), recursive directory batches (`scanLocalDirectory`/`redactLocalDirectory`), and declarative `.json` configs (`maskrail.config.json`) with `sha256:` allowlists and ReDoS-safe custom rules.
+- Returns counts, rule summaries, and config transparency metadata without raw sensitive values.
 
 ## Usage
 

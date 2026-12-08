@@ -102,4 +102,50 @@ describe('redaction core', () => {
 
     expect(redactText(input, findings).output).toBe('[TOKEN_1] [TOKEN_1]')
   })
+
+  it('uses each matching rule instance even when two rules share an id', () => {
+    const firstRule: RedactionRule = {
+      id: 'shared-id',
+      name: 'First Rule',
+      description: 'First rule sharing an id',
+      risk: 'high',
+      category: 'credential',
+      pattern: /ALPHA_[0-9]{4}/g,
+      placeholder: 'ALPHA',
+      replace: (_value, index) => `[FIRST_RULE_${index}]`,
+    }
+    const secondRule: RedactionRule = {
+      id: 'shared-id',
+      name: 'Second Rule',
+      description: 'Second rule sharing an id',
+      risk: 'high',
+      category: 'credential',
+      pattern: /BETA_[0-9]{4}/g,
+      placeholder: 'BETA',
+      replace: (_value, index) => `[SECOND_RULE_${index}]`,
+    }
+
+    const input = 'first=BETA_1234 second=ALPHA_5678'
+    const findings = scanText(input, [firstRule, secondRule])
+
+    expect(findings).toHaveLength(2)
+    expect(findings[0]?.replacement).toBe('[SECOND_RULE_1]')
+    expect(findings[1]?.replacement).toBe('[FIRST_RULE_1]')
+    expect('rule' in findings[0]!).toBe(false)
+    expect(redactText(input, findings).output).toBe('first=[SECOND_RULE_1] second=[FIRST_RULE_1]')
+  })
+
+  it('assigns consecutive placeholder indices when filter excludes earlier matches', () => {
+    const input = 'token_skip token_keepA token_keepB'
+    const findings = scanText(input, [tokenRule], {
+      filter: (candidate) => candidate.value !== 'token_skip',
+    })
+
+    expect(findings).toHaveLength(2)
+    expect(findings[0]?.id).toBe('finding-1')
+    expect(findings[0]?.replacement).toBe('[REDACTED_TOKEN_1]')
+    expect(findings[1]?.id).toBe('finding-2')
+    expect(findings[1]?.replacement).toBe('[REDACTED_TOKEN_2]')
+    expect(redactText(input, findings).output).toBe('token_skip [REDACTED_TOKEN_1] [REDACTED_TOKEN_2]')
+  })
 })

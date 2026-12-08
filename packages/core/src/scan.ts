@@ -3,7 +3,15 @@ import { buildReplacement } from './placeholders.js'
 import { riskWeight } from './risk.js'
 import type { Finding, RedactionRule } from './types.js'
 
-type Candidate = Omit<Finding, 'id' | 'replacement' | 'maskedPreview' | 'enabled'>
+export type ScanCandidate = Omit<Finding, 'id' | 'replacement' | 'maskedPreview' | 'enabled'>
+
+export type ScanTextOptions = {
+  filter?: (candidate: ScanCandidate) => boolean
+}
+
+type Candidate = ScanCandidate & {
+  rule: RedactionRule
+}
 
 function cloneGlobal(pattern: RegExp) {
   const flags = pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`
@@ -41,7 +49,7 @@ function resolveOverlaps(candidates: Candidate[]) {
   return accepted.sort((left, right) => left.start - right.start || left.end - right.end)
 }
 
-export function scanText(input: string, rules: RedactionRule[]): Finding[] {
+export function scanText(input: string, rules: RedactionRule[], options?: ScanTextOptions): Finding[] {
   if (!input) {
     return []
   }
@@ -62,6 +70,7 @@ export function scanText(input: string, rules: RedactionRule[]): Finding[] {
       }
 
       candidates.push({
+        rule,
         ruleId: rule.id,
         ruleName: rule.name,
         category: rule.category,
@@ -75,28 +84,35 @@ export function scanText(input: string, rules: RedactionRule[]): Finding[] {
   }
 
   const accepted = resolveOverlaps(candidates)
+  const kept = options?.filter
+    ? accepted.filter((candidate) => {
+        const { rule: _rule, ...view } = candidate
+        return options.filter!(view)
+      })
+    : accepted
   const counters = new Map<string, number>()
-  const replacements = new Map<string, string>()
+  const replacementsByRule = new Map<RedactionRule, Map<string, string>>()
 
-  return accepted.map((candidate, index) => {
-    const rule = rules.find((item) => item.id === candidate.ruleId)
-    if (!rule) {
-      throw new Error(`Missing rule for finding ${candidate.ruleId}`)
+  return kept.map((candidate, index) => {
+    const { rule, ...findingFields } = candidate
+    let ruleReplacements = replacementsByRule.get(rule)
+    if (!ruleReplacements) {
+      ruleReplacements = new Map<string, string>()
+      replacementsByRule.set(rule, ruleReplacements)
     }
 
-    const placeholderKey = `${rule.placeholder}:${candidate.value}`
-    let replacement = replacements.get(placeholderKey)
+    let replacement = ruleReplacements.get(findingFields.value)
     if (!replacement) {
       const next = (counters.get(rule.placeholder) ?? 0) + 1
       counters.set(rule.placeholder, next)
-      replacement = buildReplacement(rule, candidate.value, next)
-      replacements.set(placeholderKey, replacement)
+      replacement = buildReplacement(rule, findingFields.value, next)
+      ruleReplacements.set(findingFields.value, replacement)
     }
 
     return {
-      ...candidate,
+      ...findingFields,
       id: `finding-${index + 1}`,
-      maskedPreview: maskValue(candidate.value),
+      maskedPreview: maskValue(findingFields.value),
       replacement,
       enabled: true,
     }

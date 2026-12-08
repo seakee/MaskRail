@@ -189,15 +189,24 @@ pnpm mcp
 
 ## Exposed Tools
 
+Every tool operates strictly on **local paths** or built-in rule metadata—there are zero raw-text input or output tools:
+
 | Tool | Read-Only Hint | Description |
 | --- | --- | --- |
-| `scan_file` | `readOnlyHint: true` | Scans a local UTF-8 file (supports optional `rulePackIds`, `locale`, `regions`) and returns file path, finding counts, risk totals, and rule summary only |
-| `redact_file` | `readOnlyHint: false` | Writes sanitized output to `outputPath` (supports optional `rulePackIds`, `locale`, `regions`) and returns metadata; refuses to overwrite the input or an existing output unless `overwrite: true` is passed |
+| `scan_file` | `readOnlyHint: true` | Scans a local UTF-8 file (supports optional `rulePackIds`, `locale`, `regions`, `configPath`, `maxBytes`, `minRisk`) and returns file path, finding counts, risk totals, rule summary, and config transparency metadata only |
+| `redact_file` | `readOnlyHint: false` | Reads once and atomically writes sanitized output to `outputPath` (supports optional `overwrite`, `rulePackIds`, `locale`, `regions`, `configPath`, `maxBytes`, `minRisk`); refuses to overwrite the input or an existing output unless `overwrite: true` |
+| `scan_directory` | `readOnlyHint: true` | Recursively scans local UTF-8 files under `inputDir` by path (supports optional `glob`, `rulePackIds`, `locale`, `regions`, `configPath`, `maxBytes`, `minRisk`); skips symlinks, `.git`, `node_modules`, binary, invalid UTF-8, and oversized files |
+| `redact_directory` | `readOnlyHint: false` | Recursively redacts local UTF-8 files from `inputDir` into a separate `outputDir` (supports optional `glob`, `overwrite`, `rulePackIds`, `locale`, `regions`, `configPath`, `maxBytes`, `minRisk`); hard-excludes `outputDir` itself and refuses `outputDir === inputDir` |
 | `list_rule_packs` | `readOnlyHint: true` | Lists built-in rule packs, `scope` (`global`/`regional`), `regions`, `locales`, default-enabled status, and rule counts |
+
+## Config Trust Boundary & Directory Safety
+
+- **No silent workspace config trust (`allowAutoDiscovery: false`)**: The MCP server always disables automatic config discovery so an untrusted repository's `maskrail.config.json` or `.maskrailrc.json` can never silently suppress findings or disable rule packs. Config files are loaded only when explicitly passed via `configPath` (strictly `.json` and bounded by `MASKRAIL_ALLOWED_ROOTS`), and every summary transparently reports `configPath`, `allowlistedCount`, `disabledPackIds`, `disabledRuleIds`, and `customRuleCount`.
+- **Directory batch safeguards**: `scan_directory` and `redact_directory` skip all symbolic links (`skippedSymlinks`), hard-exclude `.git`, `node_modules`, and physical `outputDir`, skip binary (NUL probe), invalid UTF-8, and oversized files (default `10 MiB`, hard cap `50 MiB`), and validate existing ancestors before creating multi-level output directories.
 
 ## Privacy & Protocol Details
 
-- **Metadata only, never raw matched values**: Tools take local file paths rather than raw text and return only paths, counts, and rule summaries. Note that file paths themselves can reveal usernames or project names, and sanitized outputs should still be reviewed before external sharing.
-- **Protocol negotiation**: Newline-delimited JSON-RPC 2.0 over stdio supporting `initialize` (negotiating `2024-11-05`, `2025-03-26`, `2025-06-18`, and `2025-11-25`), `tools/list`, `tools/call`, and `ping`.
-- **Standard MCP tool errors**: Boundary violations, missing files, and overwrite refusals return `{ isError: true, content: [...] }` so agents can recover cleanly instead of treating them as server crashes.
+- **Metadata only, never raw matched values**: Tools take local file or directory paths rather than raw text and return only paths, counts, rule summaries, and config transparency fields. Note that file paths themselves can reveal usernames or project names, and sanitized outputs should still be reviewed before external sharing.
+- **Protocol negotiation**: Newline-delimited JSON-RPC 2.0 over stdio (with zero stdout noise) supporting `initialize` (negotiating `2024-11-05`, `2025-03-26`, `2025-06-18`, and `2025-11-25`), `tools/list`, `tools/call`, and `ping`.
+- **Standard MCP tool errors**: Boundary violations, missing files, overwrite refusals, binary inputs, and invalid configs return `{ isError: true, content: [...] }` so agents can recover cleanly instead of treating them as server crashes.
 - **Pair with Agent Skill**: Combine with [Agent Skill (`maskrail-local-redaction`)](./agent-skill.md) and the [Agent Auto-Setup Guide](./agent-setup.md) to guide agents toward local-first redaction before troubleshooting.
