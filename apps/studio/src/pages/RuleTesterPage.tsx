@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { redactText, scanText, type Finding, type RiskLevel } from '@maskrail/core'
-import { getRulesFromPacks, rulePacks } from '@maskrail/rules'
+import { getDefaultPackIdsForLocale, getRulesFromPacks, rulePacks } from '@maskrail/rules'
 import { PageHeader } from '../components/PageHeader'
 import { useI18n, type MessageKey } from '../i18n'
 import { copyToClipboard } from '../utils/clipboard'
+import { getRulePackLabel } from '../utils/rulePackLabels'
 
 const riskLabelKeys: Record<RiskLevel, MessageKey> = {
   high: 'common.high',
@@ -18,75 +19,32 @@ const sampleAwsSecretKey = 'A'.repeat(40)
 const sampleSlackWebhook = ['https://hooks.slack.com', 'services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/')
 const sampleOpenAiKey = `sk-proj-${'a'.repeat(24)}`
 
-const zhRulePackLabels: Record<string, { name: string; description: string }> = {
-  general: {
-    name: '通用',
-    description: '常见令牌、请求头、邮箱、IP、文件路径、URL、域名、时间戳和版本号。',
-  },
-  'ai-api': {
-    name: 'AI API',
-    description: 'OpenAI 兼容服务和 AI 编程工具的 API Key。',
-  },
-  'ai-tools': {
-    name: 'AI 工具',
-    description: 'Claude Code、Codex、MCP 和 AI 开发工具日志。',
-  },
-  github: {
-    name: 'GitHub',
-    description: 'GitHub 个人访问令牌、细粒度令牌和 OAuth 令牌。',
-  },
-  cloud: {
-    name: '云服务',
-    description: '云服务凭证和连接字符串。',
-  },
-  payments: {
-    name: '支付',
-    description: '支付服务商密钥和账单服务凭证。',
-  },
-  docker: {
-    name: 'Docker',
-    description: '日志或 compose 文件中常见的容器与基础设施密钥。',
-  },
-  kubernetes: {
-    name: 'Kubernetes',
-    description: 'Kubernetes Secret 清单和 kubeconfig 凭证。',
-  },
-  nginx: {
-    name: 'Nginx',
-    description: 'Nginx 与反向代理访问日志中常见的请求密钥。',
-  },
-  env: {
-    name: 'ENV',
-    description: '.env 和 shell 风格的敏感变量赋值。',
-  },
-  web: {
-    name: 'Web',
-    description: 'Web 请求、会话、OAuth 和前端配置值。',
-  },
-  webhook: {
-    name: 'Webhook',
-    description: '常见服务的 Webhook URL 和机器人令牌。',
-  },
-  china: {
-    name: '中国',
-    description: '中国大陆常见个人敏感信息模式。',
-  },
-}
-
-function getRulePackLabel(pack: { id: string; name: string; description: string }, locale: string) {
-  return locale === 'zh-CN' ? (zhRulePackLabels[pack.id] ?? pack) : pack
-}
 
 export function RuleTesterPage() {
   const { locale, t } = useI18n()
-  const defaultPackIds = useMemo(() => rulePacks.filter((pack) => pack.defaultEnabled).map((pack) => pack.id), [])
+  const defaultPackIds = useMemo(() => getDefaultPackIdsForLocale(locale), [locale])
   const [input, setInput] = useState(
     `aws_access_key_id = ${sampleAwsAccessKey}\naws_secret_access_key = ${sampleAwsSecretKey}\nopenai_api_key = ${sampleOpenAiKey}\ndatabase_url = postgres://user:pass@db.example.com:5432/app\nslack_webhook_url = ${sampleSlackWebhook}\nproprietary_token = prop_7c9f1a2b3d4e5f67890abcde\ncontact_email = alice@example.com\nphone_cn = +86 138 0013 8000`,
   )
   const [enabledPackIds, setEnabledPackIds] = useState(defaultPackIds)
+  const [hasCustomizedPacks, setHasCustomizedPacks] = useState(false)
+  const [hasRunCurrentInput, setHasRunCurrentInput] = useState(true)
   const [findings, setFindings] = useState<Finding[]>(() => scanText(input, getRulesFromPacks(defaultPackIds)))
   const [output, setOutput] = useState(() => redactText(input, scanText(input, getRulesFromPacks(defaultPackIds))).output)
   const [selectedPackId, setSelectedPackId] = useState(rulePacks[0]?.id ?? 'general')
+
+  useEffect(() => {
+    if (hasCustomizedPacks) {
+      return
+    }
+    setEnabledPackIds(defaultPackIds)
+    if (hasRunCurrentInput) {
+      const nextFindings = scanText(input, getRulesFromPacks(defaultPackIds))
+      setFindings(nextFindings)
+      setOutput(redactText(input, nextFindings).output)
+      setShowAllFindings(false)
+    }
+  }, [defaultPackIds, hasCustomizedPacks, hasRunCurrentInput, input])
   const [copied, setCopied] = useState(false)
   const [packFilter, setPackFilter] = useState<PackFilter>('all')
   const [showAllFindings, setShowAllFindings] = useState(false)
@@ -121,6 +79,7 @@ export function RuleTesterPage() {
   }
 
   function togglePack(id: string, enabled: boolean) {
+    setHasCustomizedPacks(true)
     setEnabledPackIds((current) => {
       const next = enabled ? [...new Set([...current, id])] : current.filter((item) => item !== id)
       const nextFindings = scanText(input, getRulesFromPacks(next))
@@ -154,7 +113,14 @@ export function RuleTesterPage() {
         <div className="panel">
           <div className="panel-heading" style={{ marginBottom: 0 }}>
             <h2>{t('rules.stepInput')}</h2>
-            <button type="button" className="button compact primary" onClick={runTest}>
+            <button
+              type="button"
+              className="button compact primary"
+              onClick={() => {
+                setHasRunCurrentInput(true)
+                runTest()
+              }}
+            >
               {t('rules.runTest')}
             </button>
           </div>
@@ -163,6 +129,7 @@ export function RuleTesterPage() {
             value={input}
             onChange={(event) => {
               setInput(event.currentTarget.value)
+              setHasRunCurrentInput(false)
               setFindings([])
               setOutput('')
               setShowAllFindings(false)

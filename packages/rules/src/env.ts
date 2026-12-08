@@ -27,7 +27,7 @@ export const envPack: RulePack = {
       category: 'credential',
       pattern: /\/\/[^\s:=]+\/?:_authToken\s*=\s*(?:"[A-Za-z0-9+/=._-]{16,}"|'[A-Za-z0-9+/=._-]{16,}'|[A-Za-z0-9+/=._-]{16,})/gi,
       placeholder: 'NPM_AUTH_TOKEN',
-      priority: 65,
+      priority: 85,
       preserve: 'structure',
       examples: ['//registry.npmjs.org/:_authToken=npm_abcdefghijklmnopqrstuvwxyz123456'],
     },

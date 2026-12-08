@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { redactLocalTextFile, scanLocalTextFile } from './index.js'
+import { listRulePacks, redactLocalTextFile, scanLocalTextFile } from './index.js'
 
 const tempDirs: string[] = []
 
@@ -67,5 +67,28 @@ describe('local file allowed roots', () => {
         overwrite: true,
       }),
     ).rejects.toThrow('Refusing to overwrite the input file')
+  })
+
+  it('applies locale and region defaults for regional PII packs while respecting explicit rulePackIds', async () => {
+    const { allowed } = await makeTempTree()
+    const sample = join(allowed, 'regional.log')
+    await writeFile(sample, 'order_ref=13800138000\nssn=123-45-6789\n', 'utf8')
+
+    const enScan = await scanLocalTextFile({ inputPath: sample, locale: 'en', allowedRoots: [allowed] })
+    expect(enScan.findings.some((f) => f.ruleId === 'us-ssn')).toBe(true)
+    expect(enScan.findings.some((f) => f.ruleId === 'china-mobile-phone')).toBe(false)
+
+    const zhScan = await scanLocalTextFile({ inputPath: sample, locale: 'zh-CN', allowedRoots: [allowed] })
+    expect(zhScan.findings.some((f) => f.ruleId === 'china-mobile-phone')).toBe(true)
+    expect(zhScan.findings.some((f) => f.ruleId === 'us-ssn')).toBe(false)
+
+    const multiRegion = await scanLocalTextFile({ inputPath: sample, regions: ['CN', 'US'], allowedRoots: [allowed] })
+    expect(multiRegion.findings.some((f) => f.ruleId === 'china-mobile-phone')).toBe(true)
+    expect(multiRegion.findings.some((f) => f.ruleId === 'us-ssn')).toBe(true)
+
+    const { rulePacks } = await listRulePacks()
+    expect(rulePacks.length).toBe(16)
+    const chinaPack = rulePacks.find((p) => p.id === 'china')
+    expect(chinaPack).toMatchObject({ scope: 'regional', regions: ['CN'] })
   })
 })

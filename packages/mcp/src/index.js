@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline'
 import {
   getAllowedRootsFromEnv,
   getPackIdsFromArray,
+  getRegionsFromArray,
   listRulePacks as listLocalRulePacks,
   redactLocalTextFile,
   scanLocalTextFile,
@@ -52,6 +53,8 @@ async function scanFile(args = {}) {
   const { inputPath, summary } = await scanLocalTextFile({
     inputPath: args.inputPath,
     rulePackIds: getPackIdsFromArray(args.rulePackIds),
+    locale: typeof args.locale === 'string' ? args.locale : undefined,
+    regions: getRegionsFromArray(args.regions),
     allowedRoots,
   })
   return textResult({
@@ -72,6 +75,8 @@ async function redactFile(args = {}) {
       inputPath: args.inputPath,
       outputPath: args.outputPath,
       rulePackIds: getPackIdsFromArray(args.rulePackIds),
+      locale: typeof args.locale === 'string' ? args.locale : undefined,
+      regions: getRegionsFromArray(args.regions),
       allowedRoots,
       overwrite: Boolean(args.overwrite),
     }),
@@ -100,7 +105,16 @@ const tools = [
         rulePackIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional rule pack IDs. Defaults to built-in default-enabled packs.',
+          description: 'Optional rule pack IDs. Overrides locale/regions defaults when provided.',
+        },
+        locale: {
+          type: 'string',
+          description: 'Optional BCP 47 locale (e.g. "zh-CN", "en-US", "en") used to select default regional PII packs.',
+        },
+        regions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional region codes (e.g. ["CN", "US", "EU", "UK"]) to activate specific regional PII packs alongside global packs.',
         },
       },
       required: ['inputPath'],
@@ -128,7 +142,16 @@ const tools = [
         rulePackIds: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Optional rule pack IDs. Defaults to built-in default-enabled packs.',
+          description: 'Optional rule pack IDs. Overrides locale/regions defaults when provided.',
+        },
+        locale: {
+          type: 'string',
+          description: 'Optional BCP 47 locale (e.g. "zh-CN", "en-US", "en") used to select default regional PII packs.',
+        },
+        regions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Optional region codes (e.g. ["CN", "US", "EU", "UK"]) to activate specific regional PII packs alongside global packs.',
         },
       },
       required: ['inputPath', 'outputPath'],
@@ -137,7 +160,7 @@ const tools = [
   {
     name: 'list_rule_packs',
     title: 'List Rule Packs',
-    description: 'List built-in MaskRail rule packs without accessing any user files.',
+    description: 'List built-in MaskRail rule packs including scope (global/regional), regions, and locales without accessing any user files.',
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,

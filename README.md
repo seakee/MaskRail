@@ -41,7 +41,7 @@ DATABASE_URL=[REDACTED_DATABASE_URL_1]
 
 ## What You Can Do
 
-- **Text & log redaction**: Clean logs, stack traces, `.env` files, request dumps, JSON, YAML, Docker Compose snippets, and support bundles. Ships with 13 built-in rule packs covering API keys, bearer tokens, JWTs, cookies, authorization headers, GitHub tokens, AI provider keys, cloud credentials, Stripe keys, payment card candidates, webhook URLs, database & Redis URLs, emails, IPs, local paths, private keys, and China-specific identifiers.
+- **Text & log redaction**: Clean logs, stack traces, `.env` files, request dumps, JSON, YAML, Docker Compose snippets, and support bundles. Ships with 16 built-in rule packs (95 high-precision rules) across 13 global secret/security packs (AI providers, GitHub/GitLab/npm/PyPI/SaaS, AWS/Azure/GCP/Alibaba/Tencent/Supabase/Vercel/Vault/Doppler, Stripe, webhooks, DB/Redis, K8s, Nginx, `.env`) and 3 locale-adapted regional PII packs (`china`, `pii-us`, `pii-eu-uk`) with mathematical checksum validation.
 - **Local image redaction**: Manually redact screenshots locally with solid black boxes, mosaic, or blur, rebuilding pixels and stripping EXIF, GPS, and embedded thumbnails on export.
 - **Local PDF redaction & rebuild**: Visually redact PDF pages locally and rebuild a brand-new raster PDF from scratch—stripping the original selectable text layer, embedded fonts, annotations, form fields, and Info metadata.
 - **Rule testing & local automation**: Validate custom rules in the rule tester, or run local file-path redaction via CLI and MCP (returning only paths, counts, and summaries—never raw secrets).
@@ -55,7 +55,7 @@ Core packages are published to npm under `AGPL-3.0-only` for direct use in brows
 | Package | Description | npm |
 | --- | --- | --- |
 | `@maskrail/core` | Text scanning, overlap resolution, and placeholder redaction engine | [![npm](https://img.shields.io/npm/v/@maskrail/core)](https://www.npmjs.com/package/@maskrail/core) |
-| `@maskrail/rules` | 13 built-in rule packs for common developer leak patterns | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
+| `@maskrail/rules` | 16 built-in rule packs (95 rules) covering global developer secrets and locale-adapted checksummed PII | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
 | `@maskrail/image-redactor-core` | Zero-dependency pixel and canvas image redaction engine | [![npm](https://img.shields.io/npm/v/@maskrail/image-redactor-core)](https://www.npmjs.com/package/@maskrail/image-redactor-core) |
 | `@maskrail/pdf-redactor-core` | Normalized PDF page geometry, page-isolated redaction, and clean raster PDF rebuild engine | [![npm](https://img.shields.io/npm/v/@maskrail/pdf-redactor-core)](https://www.npmjs.com/package/@maskrail/pdf-redactor-core) |
 | `@maskrail/local-files` | Local UTF-8 file adapter and `MASKRAIL_ALLOWED_ROOTS` boundary guard | [![npm](https://img.shields.io/npm/v/@maskrail/local-files)](https://www.npmjs.com/package/@maskrail/local-files) |

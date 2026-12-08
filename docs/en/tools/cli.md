@@ -42,16 +42,25 @@ pnpm cli -- rule-packs
 - Prints JSON summaries containing paths, counts, risk totals, and rule names only—**never raw matched secrets or raw file content**.
 - Refuses to overwrite the source input file or an existing output file unless `--overwrite` is explicitly supplied.
 
-## Optional Rule Packs & Directory Boundaries
+## Optional Rule Packs, Locale/Region & Directory Boundaries
 
-Select specific comma-separated rule packs and optionally restrict accessible directories with `--roots` or `MASKRAIL_ALLOWED_ROOTS` (realpath-verified against symlink escapes):
+Select specific comma-separated rule packs (`--packs`), override regional PII defaults with `--locale` or `--region`, and optionally restrict accessible directories with `--roots` or `MASKRAIL_ALLOWED_ROOTS` (realpath-verified against symlink escapes):
 
 ```bash
+npx -y @maskrail/cli redact \
+  --in ./server.log \
+  --out ./server.sanitized.log \
+  --locale en-US \
+  --roots "$PWD"
+
+# Activate multiple regional PII packs alongside all global packs
+npx -y @maskrail/cli scan --in ./audit.log --region CN,US,EU
+
+# Or pick explicit packs (always overrides --locale / --region)
 npx -y @maskrail/cli redact \
   --in ./server.log \
   --out ./server.sanitized.log \
   --packs general,ai-api,github \
   --roots "$PWD"
 ```
-
 For automated coding-agent workflows, see [MaskRail MCP](./mcp.md) and [Agent Skill](./agent-skill.md).

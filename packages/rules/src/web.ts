@@ -51,7 +51,7 @@ export const webPack: RulePack = {
       category: 'credential',
       pattern: /https?:\/\/[^\s"'<>]+\?(?=[^\s"'<>]*(?:code|state|token|access_token|refresh_token)=)[^\s"'<>]+/gi,
       placeholder: 'OAUTH_CALLBACK_URL',
-      priority: 55,
+      priority: 85,
       preserve: 'structure',
       examples: ['https://app.example.com/callback?code=abc123&state=secret'],
     },

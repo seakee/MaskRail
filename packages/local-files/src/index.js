@@ -20,10 +20,10 @@ export async function loadMaskRailModules() {
 }
 
 export function getPackIdsFromCsv(value) {
-  if (!value) {
+  if (typeof value !== 'string' || !value.trim()) {
     return undefined
   }
-  return String(value)
+  return value
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean)
@@ -34,6 +34,34 @@ export function getPackIdsFromArray(value) {
     return undefined
   }
   return value.map((item) => String(item).trim()).filter(Boolean)
+}
+
+export function getRegionsFromCsv(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return undefined
+  }
+  return value
+    .split(',')
+    .map((item) => item.trim().toUpperCase())
+    .filter(Boolean)
+}
+
+export function getRegionsFromArray(value) {
+  if (!Array.isArray(value)) {
+    return undefined
+  }
+  return value.map((item) => String(item).trim().toUpperCase()).filter(Boolean)
+}
+
+function resolveEffectiveRulePackIds(modules, { rulePackIds, locale, regions }) {
+  if (rulePackIds !== undefined) {
+    return rulePackIds
+  }
+  const hasRegions = Array.isArray(regions) && regions.length > 0
+  return modules.getDefaultPackIdsForLocale({
+    locale: locale || (hasRegions ? undefined : modules.detectSystemLocale()),
+    regions: hasRegions ? regions : undefined,
+  })
 }
 
 export function getAllowedRootsFromEnv(value = process.env.MASKRAIL_ALLOWED_ROOTS) {
@@ -103,7 +131,7 @@ async function assertReadableFile(filePath) {
   }
 }
 
-export async function scanLocalTextFile({ inputPath, rulePackIds, allowedRoots } = {}) {
+export async function scanLocalTextFile({ inputPath, rulePackIds, locale, regions, allowedRoots } = {}) {
   if (!inputPath) {
     throw new Error('Missing input path')
   }
@@ -116,8 +144,8 @@ export async function scanLocalTextFile({ inputPath, rulePackIds, allowedRoots }
   await assertReadableFile(realInputPath)
 
   const input = await readFile(realInputPath, 'utf8')
-  const findings = modules.scanText(input, modules.getRulesFromPacks(rulePackIds))
-
+  const effectivePackIds = resolveEffectiveRulePackIds(modules, { rulePackIds, locale, regions })
+  const findings = modules.scanText(input, modules.getRulesFromPacks(effectivePackIds))
   return {
     inputPath: realInputPath,
     findings,
@@ -125,14 +153,21 @@ export async function scanLocalTextFile({ inputPath, rulePackIds, allowedRoots }
   }
 }
 
-export async function redactLocalTextFile({ inputPath, outputPath, rulePackIds, allowedRoots, overwrite = false } = {}) {
+export async function redactLocalTextFile({
+  inputPath,
+  outputPath,
+  rulePackIds,
+  locale,
+  regions,
+  allowedRoots,
+  overwrite = false,
+} = {}) {
   if (!outputPath) {
     throw new Error('Missing output path')
   }
 
   const resolvedOutputPath = resolve(String(outputPath))
-  const scan = await scanLocalTextFile({ inputPath, rulePackIds, allowedRoots })
-
+  const scan = await scanLocalTextFile({ inputPath, rulePackIds, locale, regions, allowedRoots })
   const realAllowedRoots = await resolveAllowedRoots(allowedRoots)
   const outputBoundaryPath = await resolveOutputBoundaryPath(resolvedOutputPath)
   assertAllowedPath(outputBoundaryPath, realAllowedRoots, 'outputPath')
@@ -166,6 +201,9 @@ export async function listRulePacks() {
       name: pack.name,
       description: pack.description,
       defaultEnabled: pack.defaultEnabled,
+      scope: pack.scope ?? 'global',
+      regions: pack.regions ?? [],
+      locales: pack.locales ?? [],
       ruleCount: pack.rules.length,
     })),
   }

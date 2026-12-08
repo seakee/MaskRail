@@ -1,15 +1,22 @@
 import type { RulePack } from '@maskrail/core'
 
-const openAiApiKeyExample = `sk-proj-${'a'.repeat(24)}`
-const anthropicApiKeyExample = `sk-ant-api03-${'a'.repeat(24)}`
-const openRouterApiKeyExample = `sk-or-v1-${'a'.repeat(24)}`
+const openAiApiKeyExample = ['sk', 'proj', 'a'.repeat(24)].join('-')
+const anthropicApiKeyExample = ['sk', 'ant', 'api03', 'a'.repeat(24)].join('-')
+const openRouterApiKeyExample = ['sk', 'or', 'v1', 'a'.repeat(24)].join('-')
+const geminiApiKeyExample = ['AIza', 'SyAabc1234567890abc1234567890abc12'].join('')
+const hfTokenExample = ['hf', 'a'.repeat(30)].join('_')
+const groqKeyExample = ['gsk', 'a'.repeat(32)].join('_')
+const perplexityKeyExample = ['pplx', 'a'.repeat(36)].join('-')
+const replicateTokenExample = ['r8', 'a'.repeat(32)].join('_')
+const xaiKeyExample = ['xai', 'a'.repeat(36)].join('-')
 
 export const aiApiPack: RulePack = {
   id: 'ai-api',
   name: 'AI API',
-  description: 'API keys for OpenAI-compatible providers and AI coding tools.',
+  description: 'API keys for OpenAI, Anthropic, Gemini, OpenRouter, Hugging Face, Groq, Perplexity, Replicate, and xAI.',
   defaultEnabled: true,
-  examples: [openAiApiKeyExample, anthropicApiKeyExample],
+  scope: 'global',
+  examples: [openAiApiKeyExample, anthropicApiKeyExample, hfTokenExample],
   rules: [
     {
       id: 'openai-api-key',
@@ -57,7 +64,67 @@ export const aiApiPack: RulePack = {
       placeholder: 'GEMINI_API_KEY',
       priority: 80,
       preserve: 'none',
-      examples: ['AIzaSyAabc1234567890abc1234567890abc12'],
+      examples: [geminiApiKeyExample],
+    },
+    {
+      id: 'huggingface-token',
+      name: 'Hugging Face Access Token',
+      description: 'Hugging Face Hub hf_ access token.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bhf_[A-Za-z0-9]{24,}\b/g,
+      placeholder: 'HUGGINGFACE_TOKEN',
+      priority: 80,
+      preserve: 'none',
+      examples: [hfTokenExample],
+    },
+    {
+      id: 'groq-api-key',
+      name: 'Groq API Key',
+      description: 'Groq Cloud gsk_ API key.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bgsk_[A-Za-z0-9]{24,}\b/g,
+      placeholder: 'GROQ_API_KEY',
+      priority: 80,
+      preserve: 'none',
+      examples: [groqKeyExample],
+    },
+    {
+      id: 'perplexity-api-key',
+      name: 'Perplexity API Key',
+      description: 'Perplexity Sonar pplx- API key.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bpplx-[A-Za-z0-9]{32,}\b/g,
+      placeholder: 'PERPLEXITY_API_KEY',
+      priority: 80,
+      preserve: 'none',
+      examples: [perplexityKeyExample],
+    },
+    {
+      id: 'replicate-api-token',
+      name: 'Replicate API Token',
+      description: 'Replicate r8_ API token.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\br8_[A-Za-z0-9]{24,}\b/g,
+      placeholder: 'REPLICATE_API_TOKEN',
+      priority: 80,
+      preserve: 'none',
+      examples: [replicateTokenExample],
+    },
+    {
+      id: 'xai-api-key',
+      name: 'xAI API Key',
+      description: 'xAI / Grok xai- API key.',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bxai-[A-Za-z0-9_-]{32,}\b/g,
+      placeholder: 'XAI_API_KEY',
+      priority: 80,
+      preserve: 'none',
+      examples: [xaiKeyExample],
     },
   ],
 }

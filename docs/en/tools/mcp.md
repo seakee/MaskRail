@@ -191,9 +191,9 @@ pnpm mcp
 
 | Tool | Read-Only Hint | Description |
 | --- | --- | --- |
-| `scan_file` | `readOnlyHint: true` | Scans a local UTF-8 file and returns file path, finding counts, risk totals, and rule summary only |
-| `redact_file` | `readOnlyHint: false` | Writes sanitized output to `outputPath` and returns metadata; refuses to overwrite the input or an existing output unless `overwrite: true` is passed |
-| `list_rule_packs` | `readOnlyHint: true` | Lists built-in rule packs, default-enabled status, and rule counts |
+| `scan_file` | `readOnlyHint: true` | Scans a local UTF-8 file (supports optional `rulePackIds`, `locale`, `regions`) and returns file path, finding counts, risk totals, and rule summary only |
+| `redact_file` | `readOnlyHint: false` | Writes sanitized output to `outputPath` (supports optional `rulePackIds`, `locale`, `regions`) and returns metadata; refuses to overwrite the input or an existing output unless `overwrite: true` is passed |
+| `list_rule_packs` | `readOnlyHint: true` | Lists built-in rule packs, `scope` (`global`/`regional`), `regions`, `locales`, default-enabled status, and rule counts |
 
 ## Privacy & Protocol Details
 

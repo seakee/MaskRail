@@ -191,9 +191,9 @@ pnpm mcp
 
 | 工具名 | 只读标记 | 说明 |
 | --- | --- | --- |
-| `scan_file` | `readOnlyHint: true` | 扫描本地 UTF-8 文本文件，仅返回文件路径、命中数量、风险级别与规则摘要 |
-| `redact_file` | `readOnlyHint: false` | 将脱敏后的文本写入新的 `outputPath` 并返回摘要元数据；默认拒绝覆盖原文件或已有目标（除非传入 `overwrite: true`） |
-| `list_rule_packs` | `readOnlyHint: true` | 列出内置规则包 ID、名称、默认状态与规则数 |
+| `scan_file` | `readOnlyHint: true` | 扫描本地 UTF-8 文本文件（支持可选 `rulePackIds`、`locale`、`regions`），仅返回文件路径、命中数量、风险级别与规则摘要 |
+| `redact_file` | `readOnlyHint: false` | 将脱敏后的文本写入新的 `outputPath`（支持可选 `rulePackIds`、`locale`、`regions`）并返回摘要元数据；默认拒绝覆盖原文件或已有目标（除非传入 `overwrite: true`） |
+| `list_rule_packs` | `readOnlyHint: true` | 列出内置规则包 ID、名称、作用域（`global`/`regional`）、区域、语言、默认状态与规则数 |
 
 ## 隐私与协议说明
 

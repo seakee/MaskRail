@@ -1,16 +1,24 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { redactText, scanText, type Finding } from '@maskrail/core'
-import { getRulesFromPacks, rulePacks } from '@maskrail/rules'
+import { getDefaultPackIdsForLocale, getRulesFromPacks } from '@maskrail/rules'
 
-export function useLogSanitizer() {
-  const defaultPackIds = useMemo(() => rulePacks.filter((pack) => pack.defaultEnabled).map((pack) => pack.id), [])
+export function useLogSanitizer(locale?: string) {
+  const defaultPackIds = useMemo(() => getDefaultPackIdsForLocale(locale), [locale])
   const [input, setInputState] = useState('')
   const [enabledPackIds, setEnabledPackIds] = useState(defaultPackIds)
+  const [hasCustomizedPacks, setHasCustomizedPacks] = useState(false)
   const [findings, setFindings] = useState<Finding[]>([])
   const [output, setOutput] = useState('')
 
-  const rules = useMemo(() => getRulesFromPacks(enabledPackIds), [enabledPackIds])
+  useEffect(() => {
+    if (!hasCustomizedPacks) {
+      setEnabledPackIds(defaultPackIds)
+      setFindings([])
+      setOutput('')
+    }
+  }, [defaultPackIds, hasCustomizedPacks])
 
+  const rules = useMemo(() => getRulesFromPacks(enabledPackIds), [enabledPackIds])
   function setInput(value: string) {
     setInputState(value)
     setFindings([])
@@ -50,6 +58,7 @@ export function useLogSanitizer() {
   }
 
   function togglePack(id: string, enabled: boolean) {
+    setHasCustomizedPacks(true)
     setEnabledPackIds((current) => {
       const next = enabled ? [...new Set([...current, id])] : current.filter((item) => item !== id)
       const nextRules = getRulesFromPacks(next)

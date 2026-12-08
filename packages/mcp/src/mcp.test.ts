@@ -92,7 +92,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const byId = new Map(responses.map((r) => [r.id, r]))
     expect(byId.get(1)?.result).toMatchObject({
       protocolVersion: '2024-11-05',
-      serverInfo: { name: 'maskrail-mcp', version: '0.1.0' },
+      serverInfo: { name: 'maskrail-mcp', version: '0.2.0' },
     })
     expect(byId.get(2)?.result).toEqual({})
 
@@ -184,9 +184,48 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     expect(blockedResult.content[0].text).toContain('outside MASKRAIL_ALLOWED_ROOTS')
 
     const packsResult = byId.get(4)?.result as { content: Array<{ text: string }> }
-    expect(JSON.parse(packsResult.content[0].text).rulePacks.length).toBeGreaterThanOrEqual(10)
+    const packsPayload = JSON.parse(packsResult.content[0].text) as {
+      rulePacks: Array<{ id: string; scope: string; regions: string[] }>
+    }
+    expect(packsPayload.rulePacks.length).toBe(16)
+    expect(packsPayload.rulePacks.some((p) => p.id === 'pii-us' && p.scope === 'regional' && p.regions.includes('US'))).toBe(true)
 
     // Unknown RPC method returns JSON-RPC -32601
     expect(byId.get(5)?.error?.code).toBe(-32601)
+  })
+
+  it('supports locale and regions overrides in scan_file', async () => {
+    const dir = await makeTempDir()
+    const sample = join(dir, 'regional.log')
+    await writeFile(sample, 'order_ref=13800138000\nssn=123-45-6789\n', 'utf8')
+
+    const responses = await runMcpSession(
+      [
+        {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'scan_file', arguments: { inputPath: sample, locale: 'en' } },
+        },
+        {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'scan_file', arguments: { inputPath: sample, regions: ['CN', 'US'] } },
+        },
+      ],
+      { MASKRAIL_ALLOWED_ROOTS: dir },
+    )
+
+    const byId = new Map(responses.map((r) => [r.id, r]))
+    const enText = (byId.get(1)?.result as { content: Array<{ text: string }> }).content[0].text
+    const enParsed = JSON.parse(enText) as { rules: Array<{ name: string }> }
+    expect(enParsed.rules.some((r) => r.name === 'US Social Security Number')).toBe(true)
+    expect(enParsed.rules.some((r) => r.name === 'China Mobile Phone')).toBe(false)
+
+    const multiText = (byId.get(2)?.result as { content: Array<{ text: string }> }).content[0].text
+    const multiParsed = JSON.parse(multiText) as { rules: Array<{ name: string }> }
+    expect(multiParsed.rules.some((r) => r.name === 'US Social Security Number')).toBe(true)
+    expect(multiParsed.rules.some((r) => r.name === 'China Mobile Phone')).toBe(true)
   })
 })

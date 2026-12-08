@@ -87,7 +87,25 @@ const replacements: Record<string, Replacement> = {
     value.startsWith('sk-ant-') ? `sk-ant-[REDACTED_ANTHROPIC_API_KEY_${index}]` : token('ANTHROPIC_API_KEY', index),
   'stripe-secret-key': (value, index) =>
     value.replace(/^((?:sk|rk)_(?:live|test)_).+$/i, `$1[REDACTED_STRIPE_SECRET_KEY_${index}]`),
+  'stripe-webhook-secret': (value, index) =>
+    value.replace(/^(whsec_).+$/i, `$1[REDACTED_STRIPE_WEBHOOK_SECRET_${index}]`),
   'slack-token': (value, index) => value.replace(/^(xox[a-z]-).+$/i, `$1[REDACTED_SLACK_TOKEN_${index}]`),
+  'alibaba-cloud-access-key-id': (value, index) =>
+    value.replace(/^(LTAI).+$/, `$1[REDACTED_ALIBABA_ACCESS_KEY_ID_${index}]`),
+  'alibaba-cloud-access-key-secret': assigned('ALIBABA_ACCESS_KEY_SECRET'),
+  'tencent-cloud-secret-id': (value, index) =>
+    value.replace(/^(AKID).+$/, `$1[REDACTED_TENCENT_SECRET_ID_${index}]`),
+  'tencent-cloud-secret-key': assigned('TENCENT_SECRET_KEY'),
+  'supabase-token': (value, index) =>
+    value.includes('=') || value.includes(':')
+      ? replaceAssignedValue(value, token('SUPABASE_SECRET', index))
+      : token('SUPABASE_SECRET', index),
+  'vercel-token': assigned('VERCEL_TOKEN'),
+  'datadog-api-key': assigned('DATADOG_KEY'),
+  'twilio-auth-token': assigned('TWILIO_AUTH_TOKEN'),
+  'china-passport': (value, index) =>
+    value.replace(/([:=：]\s*["']?)(?:[EGDSP]\d{8}|(?:E[A-HJ-NP-Z]|PE|SE|DE)\d{7})(["']?)/i, `$1${token('CN_PASSPORT', index)}$2`),
+  'eu-vat-number': assigned('EU_VAT_ID'),
   'mcp-server-token': assigned('MCP_TOKEN'),
   'ai-tool-session-id': assigned('AI_TOOL_SESSION_ID'),
   'mcp-config-command-env': assigned('MCP_ENV_SECRET'),

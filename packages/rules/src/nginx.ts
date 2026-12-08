@@ -15,7 +15,7 @@ export const nginxPack: RulePack = {
       category: 'credential',
       pattern: /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\S+\?(?=\S*(?:token|api[_-]?key|key|secret|session|sid|code|state|auth|password)=)\S+\s+HTTP\/\d(?:\.\d)?/gi,
       placeholder: 'NGINX_QUERY',
-      priority: 65,
+      priority: 85,
       preserve: 'structure',
       examples: ['GET /api/login?token=abcdefghijklmnopqrstuvwxyz123456 HTTP/1.1'],
     },

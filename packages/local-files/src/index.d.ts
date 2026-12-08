@@ -1,4 +1,4 @@
-import type { Finding, RiskLevel } from '@maskrail/core'
+import type { Finding, RiskLevel, RulePackScope } from '@maskrail/core'
 
 export interface RuleHitSummary {
   name: string
@@ -14,6 +14,8 @@ export interface FindingsSummary {
 export interface ScanLocalTextFileOptions {
   inputPath?: string
   rulePackIds?: string[]
+  locale?: string
+  regions?: string[]
   allowedRoots?: string[]
 }
 
@@ -39,13 +41,17 @@ export interface RulePackSummary {
   name: string
   description: string
   defaultEnabled: boolean
+  scope: RulePackScope
+  regions: string[]
+  locales: string[]
   ruleCount: number
 }
 
 export function getPackIdsFromCsv(value?: string | boolean): string[] | undefined
 export function getPackIdsFromArray(value?: unknown): string[] | undefined
+export function getRegionsFromCsv(value?: string | boolean): string[] | undefined
+export function getRegionsFromArray(value?: unknown): string[] | undefined
 export function getAllowedRootsFromEnv(value?: string): string[] | undefined
-export function summarizeFindings(findings: Finding[]): FindingsSummary
 export function scanLocalTextFile(options?: ScanLocalTextFileOptions): Promise<ScanLocalTextFileResult>
 export function redactLocalTextFile(options?: RedactLocalTextFileOptions): Promise<RedactLocalTextFileResult>
 export function listRulePacks(): Promise<{ rulePacks: RulePackSummary[] }>

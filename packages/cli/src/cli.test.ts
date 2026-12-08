@@ -43,18 +43,23 @@ describe('@maskrail/cli subprocess integration', () => {
   it('supports --version, --help, and rule-packs', async () => {
     const ver = await runCli(['--version'])
     expect(ver.code).toBe(0)
-    expect(ver.stdout.trim()).toBe('0.1.0')
+    expect(ver.stdout.trim()).toBe('0.2.0')
 
     const help = await runCli(['--help'])
     expect(help.code).toBe(0)
-    expect(help.stdout).toContain('MaskRail CLI v0.1.0')
+    expect(help.stdout).toContain('MaskRail CLI v0.2.0')
+    expect(help.stdout).toContain('--locale')
+    expect(help.stdout).toContain('--region')
     expect(help.stdout).toContain('maskrail redact')
 
     const packs = await runCli(['rule-packs'])
     expect(packs.code).toBe(0)
-    const parsed = JSON.parse(packs.stdout) as { rulePacks: Array<{ id: string; ruleCount: number }> }
-    expect(parsed.rulePacks.length).toBeGreaterThanOrEqual(10)
-    expect(parsed.rulePacks.some((p) => p.id === 'general')).toBe(true)
+    const parsed = JSON.parse(packs.stdout) as {
+      rulePacks: Array<{ id: string; ruleCount: number; scope: string; regions: string[] }>
+    }
+    expect(parsed.rulePacks.length).toBe(16)
+    expect(parsed.rulePacks.some((p) => p.id === 'general' && p.scope === 'global')).toBe(true)
+    expect(parsed.rulePacks.some((p) => p.id === 'china' && p.scope === 'regional' && p.regions.includes('CN'))).toBe(true)
   })
 
   it('scans and redacts a local file without printing raw secret values, and protects existing outputs', async () => {
@@ -124,5 +129,44 @@ describe('@maskrail/cli subprocess integration', () => {
     const res = await runCli(['scan', '--in', outsideFile, '--roots', allowed])
     expect(res.code).toBe(1)
     expect(res.stderr).toContain('outside MASKRAIL_ALLOWED_ROOTS')
+  })
+
+  it('supports --locale and --region overrides for regional PII packs', async () => {
+    const dir = await makeTempDir()
+    const sample = join(dir, 'regional.log')
+    await writeFile(sample, 'order_ref=13800138000\nssn=123-45-6789\n', 'utf8')
+
+    const enScan = await runCli(['scan', '--in', sample, '--locale', 'en'])
+    expect(enScan.code).toBe(0)
+    const enParsed = JSON.parse(enScan.stdout) as { rules: Array<{ name: string; count: number }> }
+    expect(enParsed.rules.some((r) => r.name === 'US Social Security Number')).toBe(true)
+    expect(enParsed.rules.some((r) => r.name === 'China Mobile Phone')).toBe(false)
+
+    const zhScan = await runCli(['scan', '--in', sample, '--locale', 'zh-CN'])
+    expect(zhScan.code).toBe(0)
+    const zhParsed = JSON.parse(zhScan.stdout) as { rules: Array<{ name: string; count: number }> }
+    expect(zhParsed.rules.some((r) => r.name === 'China Mobile Phone')).toBe(true)
+    expect(zhParsed.rules.some((r) => r.name === 'US Social Security Number')).toBe(false)
+
+    const multiRegion = await runCli(['scan', '--in', sample, '--region', 'CN,US'])
+    expect(multiRegion.code).toBe(0)
+    const multiParsed = JSON.parse(multiRegion.stdout) as { rules: Array<{ name: string; count: number }> }
+    expect(multiParsed.rules.some((r) => r.name === 'China Mobile Phone')).toBe(true)
+    expect(multiParsed.rules.some((r) => r.name === 'US Social Security Number')).toBe(true)
+  })
+
+  it('fails closed when --packs or --region is supplied without a value', async () => {
+    const dir = await makeTempDir()
+    const input = join(dir, 'raw.log')
+    const output = join(dir, 'out.log')
+    await writeFile(input, 'Authorization: Bearer mr_secret_token_1234567890\n', 'utf8')
+
+    const badPacks = await runCli(['redact', '--in', input, '--out', output, '--packs', '--overwrite'])
+    expect(badPacks.code).toBe(1)
+    expect(badPacks.stderr).toContain('Missing value for --packs')
+
+    const badRegion = await runCli(['scan', '--in', input, '--region'])
+    expect(badRegion.code).toBe(1)
+    expect(badRegion.stderr).toContain('Missing value for --region')
   })
 })

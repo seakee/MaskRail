@@ -24,11 +24,16 @@ export type RedactionRule = {
 ## Rule pack format
 
 ```ts
+export type RulePackScope = 'global' | 'regional'
+
 export type RulePack = {
   id: string
   name: string
   description: string
   defaultEnabled: boolean
+  scope?: RulePackScope
+  regions?: string[]
+  locales?: string[]
   rules: RedactionRule[]
   examples: string[]
 }
@@ -36,20 +41,10 @@ export type RulePack = {
 
 ## Built-in rule packs
 
-- `general`: common headers, tokens, private keys, emails, IPs, file paths, account IDs, domains, timestamps, and versions.
-- `ai-api`: OpenAI-compatible, Anthropic, Gemini, and OpenRouter keys.
-- `ai-tools`: Claude Code, Codex, MCP, and AI developer tool log values.
-- `github`: GitHub token formats.
-- `cloud`: AWS, Azure, Google service account, Cloudflare, and S3-related values.
-- `payments`: Stripe keys and Luhn-valid payment card numbers.
-- `docker`: database and Redis URLs common in container logs.
-- `kubernetes`: Kubernetes Secret manifests and kubeconfig credentials.
-- `nginx`: Nginx and reverse proxy request log values.
-- `env`: `.env` and shell-style secret assignments.
-- `web`: OAuth, session, and callback URL values.
-- `webhook`: generic webhook URLs and bot tokens.
-- `china`: China-specific formats.
+- **Global packs (13)**: `general`, `ai-api`, `ai-tools`, `github`, `dev-saas`, `cloud`, `payments`, `docker`, `kubernetes`, `nginx`, `env`, `web`, `webhook`.
+- **Regional PII packs (3)**: `china` (`CN` / `zh-CN`), `pii-us` (`US` / `en`), `pii-eu-uk` (`EU`, `UK` / `en`, `de`, `fr`, etc.).
 
+See [Rule Coverage](./rule-coverage.md) for the full 16-pack / 95-rule inventory and locale adaptation rules.
 ## Risk levels
 
 - `high`: credentials, tokens, cookies, private keys, database URLs, webhook URLs.

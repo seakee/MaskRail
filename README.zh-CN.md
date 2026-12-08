@@ -41,7 +41,7 @@ DATABASE_URL=[REDACTED_DATABASE_URL_1]
 
 ## 你可以用它做什么
 
-- **文本与日志脱敏**：清理日志、调用栈、`.env` 文件、请求转储、JSON、YAML、Docker Compose 片段与支持包。内置 13 组规则包，覆盖 API Key、Bearer Token、JWT、Cookie、Authorization Header、GitHub Token、AI 服务密钥、云凭据、支付卡号候选、Webhook URL、数据库 / Redis URL、邮箱、IP、本地文件路径、私钥及常见中国本地身份格式。
+- **文本与日志脱敏**：清理日志、调用栈、`.env` 文件、请求转储、JSON、YAML、Docker Compose 片段与支持包。内置 16 组规则包（95 条高精规则），覆盖 13 组全球通用安全规则（AI 厂商、GitHub/GitLab/npm/PyPI/SaaS、AWS/Azure/GCP/阿里云/腾讯云/Supabase/Vercel/Vault/Doppler、Stripe、Webhook、数据库 / Redis、K8s、Nginx、`.env`）及 3 组按语言/区域默认适配并带数学校验的个人敏感信息规则包（`china`、`pii-us`、`pii-eu-uk`）。
 - **本地图片打码**：在浏览器本地手动画框打码截图（黑框、马赛克、模糊），导出时自动重建像素并剥离 EXIF、GPS 与内嵌缩略图。
 - **本地 PDF 脱敏与重建**：逐页预览并手动打码 PDF，导出时从空白文档写入全新纯图像页，移除原始可选中文本层、字体、注释、表单与文档元数据。
 - **规则测试与自动化**：在规则测试器中验证自定义规则，或通过 CLI 与本地 MCP Server 在终端、CI 和 AI 编程助手中脱敏本地文件（仅返回路径、计数与摘要，不输出原始敏感值）。
@@ -55,7 +55,7 @@ DATABASE_URL=[REDACTED_DATABASE_URL_1]
 | 包名 | 说明 | npm |
 | --- | --- | --- |
 | `@maskrail/core` | 文本扫描、重叠消歧与占位符替换引擎 | [![npm](https://img.shields.io/npm/v/@maskrail/core)](https://www.npmjs.com/package/@maskrail/core) |
-| `@maskrail/rules` | 13 组开箱即用的内置敏感信息规则包 | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
+| `@maskrail/rules` | 16 组开箱即用的规则包（95 条高精规则，覆盖全球开发凭据与区域数学校验 PII） | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
 | `@maskrail/image-redactor-core` | 零外部依赖的纯像素与 Canvas 图片打码引擎 | [![npm](https://img.shields.io/npm/v/@maskrail/image-redactor-core)](https://www.npmjs.com/package/@maskrail/image-redactor-core) |
 | `@maskrail/pdf-redactor-core` | PDF 归一化坐标、页级隔离与空白 PDF 逐页重建引擎 | [![npm](https://img.shields.io/npm/v/@maskrail/pdf-redactor-core)](https://www.npmjs.com/package/@maskrail/pdf-redactor-core) |
 | `@maskrail/local-files` | CLI / MCP 共用的本地文件脱敏与目录边界校验库 | [![npm](https://img.shields.io/npm/v/@maskrail/local-files)](https://www.npmjs.com/package/@maskrail/local-files) |

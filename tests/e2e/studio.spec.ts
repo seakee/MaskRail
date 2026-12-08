@@ -187,17 +187,24 @@ test('local file import, redaction, privacy attributes, and clear confirmation w
 
 test('rule tester reports real counts, states, source packs, and expanded results', async ({ page }) => {
   await page.goto('/rules?lang=zh-CN')
-  await expect(page.locator('.rule-pack-card')).toHaveCount(13)
-  await expect(page.getByRole('button', { name: '全部 13' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.rule-pack-card')).toHaveCount(16)
+  await expect(page.getByRole('button', { name: '全部 16' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: '已启用 14' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '已停用 2' })).toBeVisible()
 
   await page.getByRole('button', { name: '停用 通用' }).click()
-  await expect(page.getByRole('button', { name: '已启用 12' })).toBeVisible()
-  await expect(page.getByRole('button', { name: '已停用 1' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '已启用 13' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '已停用 3' })).toBeVisible()
   await expect(page.getByText('● 已停用').first()).toBeVisible()
-  await page.getByRole('button', { name: '已停用 1' }).click()
-  await expect(page.locator('.rule-pack-card')).toHaveCount(1)
+  await page.getByRole('button', { name: '已停用 3' }).click()
+  await expect(page.locator('.rule-pack-card')).toHaveCount(3)
 
-  await page.reload()
+  await page.goto('/rules?lang=en')
+  await expect(page.locator('.rule-pack-card')).toHaveCount(16)
+  await expect(page.getByRole('button', { name: 'Enabled 15' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Disabled 1' })).toBeVisible()
+
+  await page.goto('/rules?lang=zh-CN')
   const input = page.getByRole('textbox', { name: '待测试文本' })
   await input.fill(Array.from({ length: 10 }, (_, index) => `contact${index}: user${index}@example.com`).join('\n'))
   await page.getByRole('button', { name: /运行测试/ }).click()

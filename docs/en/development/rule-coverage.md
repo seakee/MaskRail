@@ -4,38 +4,53 @@ This document describes built-in detection coverage, conservative design boundar
 
 ## Built-in rule packs overview
 
-MaskRail currently ships with **13 built-in rule packs**:
+MaskRail currently ships with **16 built-in rule packs / 95 high-precision rules**, organized into **13 global security & secret packs (86 rules)** and **3 regional PII packs (9 rules)**:
 
-- `general`: HTTP auth headers, Bearer tokens, JWTs, cookies, PEM private keys, SSH public keys, generic API keys, structured secret fields, emails, IPv4 addresses, local file paths, URLs with query strings, account IDs, domains, timestamps, and versions.
-- `ai-api`: OpenAI, Anthropic / Claude, Gemini, and OpenRouter API keys.
-- `ai-tools`: Claude Code, Codex, MCP server tokens, AI tool session IDs, and MCP env secrets.
-- `github`: GitHub personal access tokens (PAT), fine-grained tokens, and OAuth token formats.
-- `cloud`: AWS access keys and secret/session tokens, Azure Storage connection strings, Google service account private keys and emails, S3 URLs, and Cloudflare API token/key assignments.
-- `payments`: Stripe secret, restricted, and publishable keys, plus Luhn-valid payment card numbers (preserving the last four digits).
-- `docker`: database URLs and Redis URLs.
-- `kubernetes`: Kubernetes Secret manifests, selected Secret data fields, and kubeconfig private key data and tokens.
-- `nginx`: request-target query strings with sensitive parameter names and `X-Forwarded-For` headers.
-- `env`: `.env` secret lines and `.npmrc` registry auth tokens.
-- `web`: OAuth client secrets, session IDs, access/refresh token assignments, OAuth callback URLs, Sentry DSNs, and auth tokens.
-- `webhook`: generic webhooks, Slack, Discord, Feishu/Lark, and WeCom webhooks, plus Slack and Telegram bot tokens.
-- `china`: mainland China mobile phone numbers and resident ID card numbers.
+### Global security & secret packs (enabled by default across all locales)
+
+- `general` (18): HTTP auth headers, Bearer tokens, JWTs, cookies, PEM private keys, SSH public keys, generic API keys, structured secret fields, emails, IPv4 addresses, local file paths, URLs with query strings, account IDs, domains, timestamps, and versions.
+- `ai-api` (9): OpenAI, Anthropic / Claude, Gemini, OpenRouter, Hugging Face, Groq, Perplexity, Replicate, and xAI API keys.
+- `ai-tools` (3): Claude Code, Codex, MCP server tokens, AI tool session IDs, and MCP env secrets.
+- `github` (1): GitHub personal access tokens (PAT), fine-grained tokens, and OAuth token formats.
+- `dev-saas` (10): GitLab (PAT/Deploy/Runner/Job), npm, PyPI, Linear, Datadog, SendGrid, Resend, Twilio (Account SID & Auth Token), and Shopify access tokens.
+- `cloud` (17): AWS access keys and secret/session tokens, Azure Storage connection strings, Google service account private keys and emails, S3 URLs, Cloudflare API tokens/keys, Alibaba Cloud AccessKey ID/Secret, Tencent Cloud SecretId/SecretKey, Supabase, Vercel, DigitalOcean, HashiCorp Vault, and Doppler tokens.
+- `payments` (4): Stripe secret, restricted, publishable, and webhook signing (`whsec_`) keys, plus Luhn-valid payment card numbers (preserving the last four digits).
+- `docker` (2): database URLs and Redis URLs.
+- `kubernetes` (4): Kubernetes Secret manifests, selected Secret data fields, and kubeconfig private key data and tokens.
+- `nginx` (2): request-target query strings with sensitive parameter names and `X-Forwarded-For` headers.
+- `env` (2): `.env` secret lines and `.npmrc` registry auth tokens.
+- `web` (6): OAuth client secrets, session IDs, access/refresh token assignments, OAuth callback URLs, Sentry DSNs, and auth tokens.
+- `webhook` (8): generic webhooks, Slack, Discord, Feishu/Lark, WeCom, and DingTalk webhooks, plus Slack and Telegram bot tokens.
+
+### Regional PII packs (enabled by default based on UI locale or region)
+
+- `china` (4, `CN` / `zh-CN`): mainland China 11-digit mobile numbers (strict boundary guards), GB 11643-1999 checksum-validated resident ID cards, GB 32100-2015 checksum-validated Unified Social Credit Codes (USCC), and context-labeled passport numbers.
+- `pii-us` (2, `US` / `en`): US Social Security Numbers validated against SSA area/group/serial exclusions, and North American phone numbers.
+- `pii-eu-uk` (3, `EU`, `UK` / `en`, `de`, `fr`, etc.): ISO 13616 length and MOD-97 checksum-validated IBANs, HMRC-prefix-validated UK National Insurance Numbers (NINO), and context-labeled EU VAT IDs.
+
+## Locale & region default adaptation
+
+To keep out-of-the-box detection accurate while preventing cross-locale false positives, MaskRail adapts default regional PII packs automatically:
+
+- **English UI (`en`)**: enables all 13 global packs + `pii-us` + `pii-eu-uk` by default (preventing bare 11-digit IDs in English logs from matching China mobile numbers); `china` remains one click away in the rule panel.
+- **Chinese UI (`zh-CN`)**: enables all 13 global packs + `china` by default; `pii-us` and `pii-eu-uk` remain one click away.
+- **CLI / MCP**: when `--packs` / `rulePackIds` is omitted, MaskRail resolves defaults from `--locale` / `--region` (or system `LC_ALL` / `LANG`); explicit `--packs` / `rulePackIds` always overrides locale/region defaults.
 
 ## Core sensitive types and rule mapping
 
-- **API keys and provider credentials**: covered by provider-specific packs (`ai-api`, `cloud`, `payments`, `github`) and generic assignment rules in `general`.
+- **API keys and provider credentials**: covered by provider-specific packs (`ai-api`, `dev-saas`, `cloud`, `payments`, `github`) and generic assignment rules in `general`.
 - **Auth headers and session tokens**: covered by `authorization-header`, `basic-auth-header`, `bearer-token`, `jwt`, `cookie-header`, and non-header access/refresh token assignment rules.
 - **Private keys and infrastructure configs**: covered by PEM private key blocks, Google service account key fields, `kubernetes` Secret manifests and kubeconfig credentials, `.env` secret lines, and `.npmrc` auth tokens.
 - **Database URLs and webhooks**: covered by the `docker` and `webhook` packs.
 - **Network and host context**: covered by `ipv4`, `private-ipv4`, `url-with-query`, OAuth callback URLs, Nginx sensitive query parameters, and common macOS, Linux, and Windows user file paths.
-- **Identity and payment fields**: covered by `email`, `china` (mainland China mobile numbers and resident IDs), and Luhn-validated `payment-card-number`.
+- **Structured identity and payment fields**: covered by `email`, regional PII packs (`china`, `pii-us`, `pii-eu-uk` with GB 11643 / GB 32100 / ISO 13616 MOD-97 / SSA / HMRC validation), and Luhn-validated `payment-card-number`.
 
 ## Conservative choices and boundaries
 
 - **Nginx access logs**: covers sensitive request query strings and forwarded IP headers; status codes, user agents, and referers remain generic metadata.
 - **AI coding tool logs**: covers common tokens and session IDs for Claude Code, Codex, and MCP; emerging tool-specific formats will be added incrementally.
-- **Chinese personal names and street addresses**: intentionally excluded because broad regexes create excessive false positives in normal text.
-- **Non-text redaction**: visual masking and OCR-based detection are outside the scope of the text rule engine.
-
+- **Unstructured personal names and street addresses**: MaskRail's text engine relies on deterministic rules and mathematical validators rather than noisy regex guessing on free-form names or addresses; review prose documents manually or pair with visual redaction for scanned documents.
+- **Visual redaction boundary**: image and PDF redaction operate via local canvas/rasterized visual masking (stripping selectable text layers) and complement rather than replace deterministic text rules.
 ## Known false-positive risks
 
 - `domain`, `timestamp`, and `version` are low-risk metadata rules that frequently match normal diagnostic text.

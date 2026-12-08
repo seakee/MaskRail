@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { redactText, scanText, type Finding } from '@maskrail/core'
-import { getRulesFromPacks, rulePacks } from '@maskrail/rules'
+import { getDefaultPackIdsForLocale, getRulesFromPacks, rulePacks } from '@maskrail/rules'
 import { FindingList } from '../components/FindingList'
 import { PageHeader } from '../components/PageHeader'
 import { useI18n } from '../i18n'
 import { copyToClipboard } from '../utils/clipboard'
 import { downloadText } from '../utils/download'
 import { LocalTextFileError, readLocalTextFile } from '../utils/localTextFile'
+import { getRulePackLabel } from '../utils/rulePackLabels'
 
 const sampleSlackWebhook = ['https://hooks.slack.com', 'services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/')
 const sampleAwsAccessKey = `AKIA${'A'.repeat(16)}`
@@ -40,12 +41,19 @@ function formatBytes(value: string) {
 }
 
 export function LogSanitizerPage() {
-  const { t } = useI18n()
-  const defaultPackIds = useMemo(() => rulePacks.filter((pack) => pack.defaultEnabled).map((pack) => pack.id), [])
+  const { locale, t } = useI18n()
+  const defaultPackIds = useMemo(() => getDefaultPackIdsForLocale(locale), [locale])
   const [input, setInput] = useState('')
   const [enabledPackIds, setEnabledPackIds] = useState<string[]>(defaultPackIds)
+  const [hasCustomizedPacks, setHasCustomizedPacks] = useState(false)
   const [disabledFindingIds, setDisabledFindingIds] = useState<Set<string>>(() => new Set())
   const [rulesDrawerOpen, setRulesDrawerOpen] = useState(false)
+  useEffect(() => {
+    if (!hasCustomizedPacks) {
+      setEnabledPackIds(defaultPackIds)
+      setDisabledFindingIds(new Set())
+    }
+  }, [defaultPackIds, hasCustomizedPacks])
   const [showEnabledOnly, setShowEnabledOnly] = useState(false)
   const [copiedMode, setCopiedMode] = useState<'plain' | 'md' | null>(null)
   const [clearPending, setClearPending] = useState(false)
@@ -104,6 +112,7 @@ export function LogSanitizerPage() {
   }
 
   function handleTogglePack(id: string, enabled: boolean) {
+    setHasCustomizedPacks(true)
     setEnabledPackIds((current) => (enabled ? [...new Set([...current, id])] : current.filter((item) => item !== id)))
     setDisabledFindingIds(new Set())
   }
@@ -266,7 +275,7 @@ export function LogSanitizerPage() {
                         checked={checked}
                         onChange={(event) => handleTogglePack(pack.id, event.currentTarget.checked)}
                       />
-                      <span>{pack.name}</span>
+                      <span>{getRulePackLabel(pack, locale).name}</span>
                     </span>
                     <span className="muted">{pack.rules.length}</span>
                   </label>

@@ -24,6 +24,18 @@ export const paymentsPack: RulePack = {
       examples: [stripeSecretExample],
     },
     {
+      id: 'stripe-webhook-secret',
+      name: 'Stripe Webhook Signing Secret',
+      description: 'Stripe webhook endpoint signing secret (whsec_).',
+      risk: 'high',
+      category: 'credential',
+      pattern: /\bwhsec_[A-Za-z0-9]{24,}\b/g,
+      placeholder: 'STRIPE_WEBHOOK_SECRET',
+      priority: 78,
+      preserve: 'structure',
+      examples: [['whsec', 'a'.repeat(32)].join('_')],
+    },
+    {
       id: 'stripe-publishable-key',
       name: 'Stripe Publishable Key',
       description: 'Stripe publishable key. Lower risk than secret keys, but still useful to flag in shared logs.',

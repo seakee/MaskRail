@@ -1,6 +1,6 @@
 {
   "name": "@maskrail/core",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Local-first, browser-safe text scanning and redaction engine for MaskRail.",
   "license": "AGPL-3.0-only",
   "type": "module",

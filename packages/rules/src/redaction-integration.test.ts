@@ -23,7 +23,7 @@ describe('rule pack redaction integration', () => {
       `AWS_ACCESS_KEY_ID=${awsAccessKeyIdExample}`,
       `AWS_SECRET_ACCESS_KEY=${awsSecretAccessKeyValue}`,
       `stripe key ${stripeSecretExample}`,
-      'phone 13800138000 id 11010119900307451X',
+      'phone 13800138000 id 110101199003074514',
     ].join('\n')
 
     const findings = scan(input)
@@ -211,5 +211,230 @@ describe('rule pack redaction integration', () => {
         }
       }
     }
+  })
+
+  it('redacts expanded AI, Cloud, Dev/SaaS, webhook, and regional PII rules with zero raw suffix leakage', () => {
+    const hf = ['hf', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ12345678'].join('_')
+    const groq = ['gsk', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcdefABCDEF1234'].join('_')
+    const pplx = ['pplx', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6'].join('-')
+    const r8 = ['r8', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcd'].join('_')
+    const xai = ['xai', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcdefABCDEF1234567890'].join('-')
+    const aliId = ['LTAI', '5t7g8h9j0k1l2m3n4o5p'].join('')
+    const aliSec = 'AliSecretValue1234567890abcdef'
+    const tcId = ['AKID', 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6'].join('')
+    const tcKey = 'TencentSecretKey1234567890abcdef'
+    const sb = ['sbp', '0123456789abcdef0123456789abcdef01234567'].join('_')
+    const vcl = ['vercel', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ1234'].join('_')
+    const doTok = ['dop', 'v1', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'].join('_')
+    const hvs = ['hvs', 'CAESIO1234567890abcdefghij'].join('.')
+    const dp = ['dp', 'st', 'prod', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcdef'].join('.')
+    const gl = ['glpat', 'aBcDeFgHiJkLmNoPqRsT'].join('-')
+    const npmTok = ['npm', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789'].join('_')
+    const pypi = ['pypi', 'AgEIcHlwaS5vcmcCJD1234567890abcdefghijklmnopqrstuvwxyz1234567890'].join('-')
+    const lin = ['lin', 'api', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcd'].join('_')
+    const dd = '0123456789abcdef0123456789abcdef'
+    const sg = ['SG', 'aBcDeFgHiJkLmNoPqRsTuV', '0123456789abcdefghijklmnopqrstuvwxyzABCDEFG'].join('.')
+    const resend = ['re', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ123456'].join('_')
+    const twSid = ['AC', '0123456789abcdef0123456789abcdef'].join('')
+    const twAuth = 'fedcba9876543210fedcba9876543210'
+    const shp = ['shpat', '0123456789abcdef0123456789abcdef'].join('_')
+    const whsec = ['whsec', '0123456789abcdef0123456789abcdef'].join('_')
+    const ding = ['https://oapi.dingtalk.com', 'robot', 'send?access_token=0123456789abcdef0123456789abcdef'].join('/')
+
+    const sample = [
+      `HF_TOKEN=${hf}`,
+      `GROQ=${groq}`,
+      `PPLX=${pplx}`,
+      `R8=${r8}`,
+      `XAI=${xai}`,
+      `ALIBABA_CLOUD_ACCESS_KEY_ID=${aliId}`,
+      `ALIBABA_CLOUD_ACCESS_KEY_SECRET=${aliSec}`,
+      `TENCENTCLOUD_SECRET_ID=${tcId}`,
+      `TENCENTCLOUD_SECRET_KEY=${tcKey}`,
+      `SUPABASE=${sb}`,
+      `VERCEL_TOKEN=${vcl}`,
+      `DO_TOKEN=${doTok}`,
+      `VAULT_TOKEN=${hvs}`,
+      `DOPPLER=${dp}`,
+      `GITLAB=${gl}`,
+      `NPM=${npmTok}`,
+      `PYPI=${pypi}`,
+      `LINEAR=${lin}`,
+      `DD_API_KEY=${dd}`,
+      `SENDGRID=${sg}`,
+      `RESEND_API_KEY=${resend}`,
+      `TWILIO_ACCOUNT_SID=${twSid}`,
+      `TWILIO_AUTH_TOKEN=${twAuth}`,
+      `SHOPIFY=${shp}`,
+      `STRIPE_WH=${whsec}`,
+      `DING=${ding}`,
+      'CN_USCC=91350100M000100Y43',
+      'passport_no=E12345678',
+      'US_SSN=123-45-6789',
+      'US_PHONE=+1 (415) 555-0199',
+      'IBAN=DE89 3704 0044 0532 0130 00',
+      'UK_NINO=JX 12 34 56 C',
+      'vat_id=DE123456789',
+    ].join('\n')
+
+    const findings = scan(sample)
+    const ids = new Set(findings.map((f) => f.ruleId))
+    for (const expectedId of [
+      'huggingface-token',
+      'groq-api-key',
+      'perplexity-api-key',
+      'replicate-api-token',
+      'xai-api-key',
+      'alibaba-cloud-access-key-id',
+      'alibaba-cloud-access-key-secret',
+      'tencent-cloud-secret-id',
+      'tencent-cloud-secret-key',
+      'supabase-token',
+      'vercel-token',
+      'digitalocean-token',
+      'hashicorp-vault-token',
+      'doppler-token',
+      'gitlab-token',
+      'npm-access-token',
+      'pypi-api-token',
+      'linear-api-key',
+      'datadog-api-key',
+      'sendgrid-api-key',
+      'resend-api-key',
+      'twilio-account-sid',
+      'twilio-auth-token',
+      'shopify-token',
+      'stripe-webhook-secret',
+      'dingtalk-webhook',
+      'china-uscc',
+      'china-passport',
+      'us-ssn',
+      'us-phone',
+      'iban',
+      'uk-nino',
+      'eu-vat-number',
+    ]) {
+      expect(ids, `missing expected finding for ${expectedId}`).toContain(expectedId)
+    }
+
+    const { output } = redactText(sample, findings)
+    for (const rawSecret of [
+      hf,
+      groq,
+      pplx,
+      r8,
+      xai,
+      aliId,
+      aliSec,
+      tcId,
+      tcKey,
+      sb,
+      vcl,
+      doTok,
+      hvs,
+      dp,
+      gl,
+      npmTok,
+      pypi,
+      lin,
+      dd,
+      sg,
+      resend,
+      twSid,
+      twAuth,
+      shp,
+      whsec,
+      '0123456789abcdef0123456789abcdef',
+      '91350100M000100Y43',
+      '123-45-6789',
+      'DE89 3704 0044 0532 0130 00',
+      'JX 12 34 56 C',
+      'DE123456789',
+    ]) {
+      expect(output).not.toContain(rawSecret)
+    }
+    // Key/label preservation checks
+    expect(output).toContain('ALIBABA_CLOUD_ACCESS_KEY_SECRET=[REDACTED_ALIBABA_ACCESS_KEY_SECRET_')
+    expect(output).toContain('TENCENTCLOUD_SECRET_KEY=[REDACTED_TENCENT_SECRET_KEY_')
+    expect(output).toContain('DD_API_KEY=[REDACTED_DATADOG_KEY_')
+    expect(output).toContain('TWILIO_AUTH_TOKEN=[REDACTED_TWILIO_AUTH_TOKEN_')
+    expect(output).toContain('DING=[REDACTED_DINGTALK_WEBHOOK_')
+  })
+
+  it('rejects false positives for checksum-validated PII and snake_case identifiers', () => {
+    const safe = [
+      'invalid_cn_id=11010119900307451X',
+      'invalid_uscc=91350100M000100Y44',
+      'invalid_iban=DE89 3704 0044 0532 0130 01',
+      'invalid_ssn=000-12-3456 666-12-3456 900-12-3456',
+      'invalid_nino=GB 12 34 56 A',
+      'symbol=re_initialized_connection_pool_worker',
+      'passport_like=E12345678',
+    ].join('\n')
+
+    const findings = scan(safe)
+    const ids = findings.map((f) => f.ruleId)
+    expect(ids).not.toContain('china-id-card')
+    expect(ids).not.toContain('china-uscc')
+    expect(ids).not.toContain('iban')
+    expect(ids).not.toContain('us-ssn')
+    expect(ids).not.toContain('uk-nino')
+    expect(ids).not.toContain('resend-api-key')
+    expect(ids).not.toContain('china-passport')
+  })
+
+  it('handles spaced IBANs followed by currency/status tokens, fail-closed container priority, and modern provider/CN formats', () => {
+    const resendUnderscore = ['re', '12345678', 'AbCdEfGhIjKlMnOpQrStUvWx'].join('_')
+    const gitlabRoutable = ['glpat', 'aBcDeFgHiJkLmNoPqRsT.01.10abcdefg'].join('-')
+    const aliShort = ['LTAI', '5t7g8h9j0k1l'].join('')
+    const npmrcMixed = `//registry.npmjs.org/:_authToken="${['npm', 'aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789'].join('_')}+base64SecretTail=="`
+    const ddLong = `DD_API_KEY="${'a'.repeat(32)}EXTRA_SECRET_TAIL"`
+    const twMixed = `TWILIO_AUTH_TOKEN="${'a'.repeat(24)}_EXTRA_SECRET_TAIL"`
+
+    const text = [
+      'Payout AT61 1904 3002 3457 3201 EUR',
+      'Payout AT611904300234573201 200',
+      'Payout ES91 2100 0418 4502 0005 1332 OK',
+      'Payout BE68 5390 0754 7034 PAID',
+      'Payout PL61 1090 1014 0000 0712 1981 2874 USD',
+      `new Resend("${resendUnderscore}")`,
+      `GITLAB=${gitlabRoutable}`,
+      `ALI=${aliShort}`,
+      npmrcMixed,
+      ddLong,
+      twMixed,
+      'passport_no="EA1234567"',
+      'passport_no="E123456789"',
+      'tw_resident=830000199001010012',
+      'build_id=id_123-45-6789',
+    ].join('\n')
+
+    const findings = scan(text)
+    const { output } = redactText(text, findings)
+
+    // All 5 European IBANs followed by EUR/200/OK/PAID/USD must be redacted while preserving trailing tokens
+    expect(output).toContain('Payout [REDACTED_IBAN_')
+    expect(output).toContain(' EUR')
+    expect(output).toContain(' PAID')
+    expect(output).toContain(' USD')
+    expect(output).not.toContain('AT61 1904 3002 3457 3201')
+    expect(output).not.toContain('AT611904300234573201')
+    expect(output).not.toContain('ES91 2100 0418 4502 0005 1332')
+    expect(output).not.toContain('BE68 5390 0754 7034')
+    expect(output).not.toContain('PL61 1090 1014 0000 0712 1981 2874')
+
+    // Resend underscore key, GitLab routable token, 16-char Alibaba key, modern CN e-passport
+    expect(output).not.toContain(resendUnderscore)
+    expect(output).not.toContain('10abcdefg')
+    expect(output).not.toContain(aliShort)
+    expect(output).not.toContain('EA1234567')
+
+    // Fail-closed containers: zero trailing secret leakage
+    expect(output).not.toContain('base64SecretTail')
+    expect(output).not.toContain('EXTRA_SECRET_TAIL')
+    // Invalid 9-digit passport must not truncate quote; id_123-45-6789 must not trigger us-ssn; Taiwan 83 resident ID must redact
+    expect(output).not.toContain('830000199001010012')
+    expect(output).toContain('passport_no="E123456789"')
+    expect(output).toContain('build_id=id_123-45-6789')
   })
 })

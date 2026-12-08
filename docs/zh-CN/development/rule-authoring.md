@@ -24,11 +24,16 @@ export type RedactionRule = {
 ## 规则包格式
 
 ```ts
+export type RulePackScope = 'global' | 'regional'
+
 export type RulePack = {
   id: string
   name: string
   description: string
   defaultEnabled: boolean
+  scope?: RulePackScope
+  regions?: string[]
+  locales?: string[]
   rules: RedactionRule[]
   examples: string[]
 }
@@ -36,20 +41,10 @@ export type RulePack = {
 
 ## 内置规则包
 
-- `general`：常见请求头、访问令牌、私钥块、电子邮箱、IP 地址、本地文件路径、账号 ID、域名、时间戳与版本号。
-- `ai-api`：OpenAI 兼容接口、Anthropic、Gemini 与 OpenRouter 密钥。
-- `ai-tools`：Claude Code、Codex、MCP 及 AI 研发工具日志中的令牌与会话标识。
-- `github`：GitHub 个人访问令牌与细粒度令牌格式。
-- `cloud`：AWS、Azure、Google 服务账号、Cloudflare 及 S3 相关凭据。
-- `payments`：Stripe 密钥以及通过 Luhn 校验的支付卡号。
-- `docker`：容器与服务端日志中常见的数据库与 Redis 连接地址。
-- `kubernetes`：Kubernetes Secret 资源清单与 kubeconfig 凭据。
-- `nginx`：Nginx 及反向代理请求日志中的敏感参数与转发头。
-- `env`：`.env` 与 Shell 风格的敏感配置赋值行。
-- `web`：OAuth、会话令牌、Sentry DSN 及回调地址。
-- `webhook`：通用 Webhook 地址与主流协作机器人令牌。
-- `china`：中国大陆手机号与居民身份证号。
+- **全球通用规则包（13 组）**：`general`、`ai-api`、`ai-tools`、`github`、`dev-saas`、`cloud`、`payments`、`docker`、`kubernetes`、`nginx`、`env`、`web`、`webhook`。
+- **区域化 PII 规则包（3 组）**：`china`（`CN` / `zh-CN`）、`pii-us`（`US` / `en`）、`pii-eu-uk`（`EU`、`UK` / `en`、`de`、`fr` 等）。
 
+完整 16 组规则包 / 95 条规则清单及语言区域默认适配规则见 [规则覆盖](./rule-coverage.md)。
 ## 风险等级
 
 - `high`：密钥凭据、访问令牌、Cookie、私钥块、数据库连接地址、Webhook 地址。

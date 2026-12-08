@@ -4,10 +4,6 @@ import { getRulesFromPacks, rulePacks } from './index.js'
 
 const awsAccessKeyIdExample = `AKIA${'A'.repeat(16)}`
 
-function cloneRegex(pattern: RegExp) {
-  return new RegExp(pattern.source, pattern.flags)
-}
-
 describe('rule packs', () => {
   it('has unique pack and rule IDs', () => {
     const packIds = new Set<string>()
@@ -34,11 +30,16 @@ describe('rule packs', () => {
     }
   })
 
-  it('matches at least one example for every rule pattern', () => {
+  it('matches at least one example via scanText (including validators) for every rule', () => {
     for (const pack of rulePacks) {
+      expect(pack.scope === 'global' || pack.scope === 'regional', `${pack.id} should declare scope`).toBe(true)
+      if (pack.scope === 'regional') {
+        expect(pack.regions?.length ?? 0, `${pack.id} regional pack should declare regions`).toBeGreaterThan(0)
+      }
+
       for (const rule of pack.rules) {
         const examples = rule.examples ?? []
-        const matchesExample = examples.some((example) => cloneRegex(rule.pattern).test(example))
+        const matchesExample = examples.some((example) => scanText(example, [rule]).length > 0)
         expect(matchesExample, `${pack.id}/${rule.id} should match at least one example`).toBe(true)
       }
     }

@@ -30,11 +30,16 @@ export type Finding = {
   priority?: number
 }
 
+export type RulePackScope = 'global' | 'regional'
+
 export type RulePack = {
   id: string
   name: string
   description: string
   defaultEnabled: boolean
+  scope?: RulePackScope
+  regions?: string[]
+  locales?: string[]
   rules: RedactionRule[]
   examples: string[]
 }
