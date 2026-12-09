@@ -44,7 +44,7 @@ export type RulePack = {
 - **Global packs (13)**: `general`, `ai-api`, `ai-tools`, `github`, `dev-saas`, `cloud`, `payments`, `docker`, `kubernetes`, `nginx`, `env`, `web`, `webhook`.
 - **Regional PII packs (7)**: `china` (`CN` / `zh-CN`), `pii-us` (`US` / `en-US`, `en`), `pii-eu-uk` (`EU`, `UK` / `en-GB`, `en`, `de`, `fr`, `es`, `pt`, etc.), `pii-jp` (`JP` / `ja`), `pii-kr` (`KR` / `ko`), `pii-tw` (`TW` / `zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`), `pii-latam` (`BR` / `pt-BR`).
 
-See [Rule Coverage](./rule-coverage.md) for the full 20-pack / 113-rule inventory and locale adaptation rules.
+See [Rule Coverage](./rule-coverage.md) for the full 20-pack / 116-rule inventory and locale adaptation rules.
 ## Risk levels
 
 - `high`: credentials, tokens, cookies, private keys, database URLs, webhook URLs.

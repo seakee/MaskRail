@@ -86,11 +86,11 @@ describe('@maskrail/cli subprocess integration', () => {
   it('supports --version, --help, and rule-packs', async () => {
     const ver = await runCli(['--version'])
     expect(ver.code).toBe(0)
-    expect(ver.stdout.trim()).toBe('0.5.0')
+    expect(ver.stdout.trim()).toBe('0.5.1')
 
     const help = await runCli(['--help'])
     expect(help.code).toBe(0)
-    expect(help.stdout).toContain('MaskRail CLI v0.5.0')
+    expect(help.stdout).toContain('MaskRail CLI v0.5.1')
     expect(help.stdout).toContain('--stdin')
     expect(help.stdout).toContain('--fail-on-findings')
     expect(help.stdout).toContain('--dir')

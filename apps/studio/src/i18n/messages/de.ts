@@ -45,7 +45,7 @@ export const deMessages = {
 
     'log.eyebrow': 'Log-Bereiniger',
     'log.title': 'Logs scannen und Secrets vor dem Posten redigieren.',
-    'log.description': 'Füge Logs, Stacktraces, JSON, YAML, ENV, TOML oder Konfigurationsdateien ein. Prüfe die Treffer und exportiere sicheren Text.',
+    'log.description': 'Füge Logs, Stacktraces, HAR, JSON, YAML, ENV, TOML oder Konfigurationsdateien ein. Prüfe die Treffer und exportiere sicheren Text.',
     'log.placeholder': 'Logs, .env-Dateien, API-Ausgaben oder Stacktraces hier einfügen. Nichts wird gespeichert oder hochgeladen.',
     'log.scan': 'Scannen',
     'log.redact': 'Redigieren',

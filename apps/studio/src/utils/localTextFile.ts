@@ -1,8 +1,9 @@
 export const MAX_LOCAL_TEXT_FILE_BYTES = 5 * 1024 * 1024
 
-const allowedExtensions = new Set(['.env', '.json', '.log', '.md', '.toml', '.txt', '.yaml', '.yml'])
+const allowedExtensions = new Set(['.env', '.har', '.json', '.log', '.md', '.toml', '.txt', '.yaml', '.yml'])
 const allowedMimeTypes = new Set([
   '',
+  'application/har+json',
   'application/json',
   'application/toml',
   'application/yaml',

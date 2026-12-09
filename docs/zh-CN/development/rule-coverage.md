@@ -4,11 +4,11 @@
 
 ## 内置规则包总览
 
-当前共内置 **20 个规则包 / 113 条高精规则**，分为 **13 个全球通用安全规则包（90 条）** 与 **7 个区域化个人敏感信息（PII）规则包（23 条）**：
+当前共内置 **20 个规则包 / 116 条高精规则**，分为 **13 个全球通用安全规则包（93 条）** 与 **7 个区域化个人敏感信息（PII）规则包（23 条）**：
 
 ### 全球通用安全规则包（默认全语言启用）
 
-- `general`（18 条）：HTTP 认证请求头、Bearer 令牌、JWT、Cookie、PEM 私钥块、SSH 公钥、通用 API 密钥、结构化凭据字段、电子邮箱、公私网 IPv4、本机文件路径、带查询参数的 URL、账号 ID、域名、时间戳与版本号。
+- `general`（19 条）：HTTP 认证请求头、Bearer 令牌、JWT、Cookie、PEM 私钥块、SSH 公钥、通用 API 密钥、结构化凭据字段（含 HAR 转义 JSON 赋值）、电子邮箱、公私网 IPv4、本机文件路径、含敏感参数的 URL（高风险）与带查询参数的 URL（中风险）、账号 ID、域名、时间戳与版本号。
 - `ai-api`（9 条）：OpenAI、Anthropic / Claude、Gemini、OpenRouter、Hugging Face、Groq、Perplexity、Replicate 与 xAI API 密钥。
 - `ai-tools`（3 条）：Claude Code、Codex、MCP 服务令牌、AI 工具会话 ID 及 MCP 环境变量凭据。
 - `github`（1 条）：GitHub 个人访问令牌（PAT）、细粒度令牌及 OAuth 令牌格式。
@@ -19,7 +19,7 @@
 - `kubernetes`（4 条）：Kubernetes Secret 资源清单、选定 Secret 数据字段以及 kubeconfig 私钥数据与令牌。
 - `nginx`（2 条）：包含敏感参数名的请求查询串以及 `X-Forwarded-For` 转发 IP 请求头。
 - `env`（2 条）：`.env` 敏感键值配置行与 `.npmrc` 仓库认证令牌。
-- `web`（6 条）：OAuth 客户端密钥、会话 ID、访问/刷新令牌赋值、OAuth 回调地址、Sentry DSN 与认证令牌。
+- `web`（8 条）：OAuth 客户端密钥、会话 ID、访问/刷新令牌赋值（含转义 JSON）、OAuth 回调地址、Sentry DSN 与认证令牌，以及 W3C HAR 1.2 敏感请求头/参数对象（`har-sensitive-pair`）与 Cookie 对象（`har-cookie-object`）。
 - `webhook`（8 条）：通用 Webhook 地址、Slack / Discord / 飞书（Lark）/ 企业微信（WeCom）/ 钉钉（DingTalk）Webhook 地址，以及 Slack 与 Telegram 机器人令牌。
 
 ### 区域化个人敏感信息（PII）规则包（按界面语言或区域按需默认启用）
@@ -45,15 +45,15 @@
 ## 核心敏感类型与规则映射
 
 - **API 密钥与服务凭据**：由厂商专用规则包（`ai-api`、`dev-saas`、`cloud`、`payments`、`github`）及 `general` 通用密钥赋值规则覆盖。
-- **认证请求头与会话令牌**：由 `authorization-header`、`basic-auth-header`、`bearer-token`、`jwt`、`cookie-header` 及 HTTP 头之外的访问/刷新令牌赋值规则覆盖。
+- **认证请求头与会话令牌**：由 `authorization-header`、`basic-auth-header`、`bearer-token`、`jwt`、`cookie-header`、W3C HAR 1.2 `har-sensitive-pair` / `har-cookie-object` 及 HTTP 头之外的访问/刷新令牌赋值规则覆盖。
 - **私钥与基础设施配置**：由 PEM 私钥块、Google 服务账号私钥字段、`kubernetes` Secret 清单与 kubeconfig 凭据、`env` 敏感配置行及 `.npmrc` 令牌规则覆盖。
 - **数据库连接与 Webhook**：由 `docker`（Database URL / Redis URL）与 `webhook` 规则包覆盖。
-- **网络与主机上下文**：由 `ipv4`、`private-ipv4`、`url-with-query`、OAuth 回调地址、Nginx 敏感查询串以及常见 macOS / Linux / Windows 本地用户路径规则覆盖。
+- **网络与主机上下文**：由 `ipv4`、`private-ipv4`、`url-sensitive-query`、`url-with-query`、OAuth 回调地址、Nginx 敏感查询串以及常见 macOS / Linux / Windows 本地用户路径规则覆盖。
 - **结构化个人身份与支付信息**：由 `email`、7 个区域化 PII 规则包（`china`、`pii-us`、`pii-eu-uk`、`pii-jp`、`pii-kr`、`pii-tw`、`pii-latam`，结合法定校验算法且 13–19 位证件优先级高于银行卡规则）以及通过 Luhn 校验的 `payment-card-number` 覆盖。
 
 ## 保守策略与边界说明
 
-- **Nginx 访问日志**：覆盖含敏感参数的请求查询串与转发 IP 请求头；状态码、User-Agent 与 Referer 仍视为常规诊断元数据。
+- **Nginx 访问日志**：覆盖含敏感参数的请求查询串、转发 IP 请求头，以及 `Referer` 等字段中包含敏感查询参数的完整 HTTP(S) URL；状态码与 User-Agent 仍视为常规诊断元数据。
 - **AI 编程工具日志**：已覆盖 Claude Code、Codex 与 MCP 的常见令牌与会话 ID；新增工具专有格式将按需持续补充。
 - **非结构化自然语言姓名与住址**：MaskRail 文本引擎基于高确定性规则与数学校验算法，刻意不依赖泛化正则猜测自由文本中的个人姓名或街道住址，以避免高误报率；涉及复杂合同或扫描文档时建议人工复核或结合视觉打码工具。
 - **视觉脱敏边界**：图片与 PDF 脱敏采用本地画布与光栅化视觉遮挡（无文本层残留），与文本正则规则引擎互补而非相互替代。
@@ -62,7 +62,7 @@
 - `domain`、`timestamp` 与 `version` 属于低风险元数据规则，容易命中常规排障诊断文本。
 - `structured-secret-field` 依赖敏感字段名与最小长度约束，仍可能匹配文档或测试样例中的占位假值。
 - `kubernetes-secret-kind` 按设计会脱敏整段 Secret 资源清单，优先保证凭据安全而非保留清单诊断细节。
-- `url-with-query` 将包含查询参数的链接归为中风险，因为鉴权令牌常被直接拼接在查询参数中。
+- `url-sensitive-query` 将携带明确凭据、令牌、会话或签名参数的 HTTP(S) URL 归为高风险并闭环脱敏整段查询串；`url-with-query` 仍将常规查询串 URL 保留为中风险，以兼顾高风险过滤下的可读性。
 - `payment-card-number` 已结合 Luhn 校验算法降低误报，但对外发布财务或账单相关日志前仍建议人工复核。
 
 ## 后续规则规划

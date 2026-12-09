@@ -41,8 +41,36 @@ function resolveOverlaps(candidates: Candidate[]) {
 
   const accepted: Candidate[] = []
   for (const candidate of byPriority) {
-    if (!accepted.some((item) => rangesOverlap(candidate, item))) {
-      accepted.push(candidate)
+    let active: Candidate | null = candidate
+    while (active) {
+      const overlapping = accepted.find((item) => rangesOverlap(active!, item))
+      if (!overlapping) {
+        accepted.push(active)
+        break
+      }
+      if (!active.rule.narrowOnOverlap) {
+        break
+      }
+      const narrowed = active.rule.narrowOnOverlap(
+        { start: active.start, end: active.end, value: active.value },
+        { start: overlapping.start, end: overlapping.end, value: overlapping.value },
+      )
+      if (
+        !narrowed ||
+        narrowed.start < active.start ||
+        narrowed.end > active.end ||
+        narrowed.start >= narrowed.end ||
+        narrowed.end - narrowed.start >= active.end - active.start ||
+        narrowed.value.length !== narrowed.end - narrowed.start
+      ) {
+        break
+      }
+      active = {
+        ...active,
+        start: narrowed.start,
+        end: narrowed.end,
+        value: narrowed.value,
+      }
     }
   }
 

@@ -94,7 +94,7 @@ export const zhCNMessages = {
 
     'log.eyebrow': '日志脱敏',
     'log.title': '发布前扫描日志并脱敏密钥。',
-    'log.description': '粘贴日志、堆栈、JSON、YAML、ENV、TOML 或配置文件。复核命中项后导出安全文本。',
+    'log.description': '粘贴日志、堆栈、HAR、JSON、YAML、ENV、TOML 或配置文件。复核命中项后导出安全文本。',
     'log.placeholder': '在这里粘贴日志、.env、API 输出或堆栈。内容不会被保存或上传。',
     'log.scan': '扫描',
     'log.redact': '脱敏',
@@ -208,7 +208,7 @@ export const zhCNMessages = {
     'log.fileInputLabel': '导入本地文本文件',
     'log.fileLoaded': '已在本地读取 {name}，未上传任何内容。',
     'log.fileTooLarge': '文件超过 5 MiB 本地处理上限。',
-    'log.fileUnsupported': '请选择 UTF-8 文本、日志、JSON、YAML、ENV、TOML 或 Markdown 文件。',
+    'log.fileUnsupported': '请选择 UTF-8 文本、日志、HAR、JSON、YAML、ENV、TOML 或 Markdown 文件。',
     'log.fileInvalidUtf8': '所选文件不是有效的 UTF-8 文本。',
     'log.fileReadFailed': '浏览器无法读取该本地文件。',
     'log.confirmClear': '确认清空',

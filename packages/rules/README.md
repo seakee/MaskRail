@@ -22,7 +22,7 @@ const { output } = redactText('email=ops@example.test', findings)
 
 ## Exports
 
-- `rulePacks`: 20 built-in rule packs (113 rules) — 13 global packs (`general`, `ai-api`, `ai-tools`, `github`, `dev-saas`, `cloud`, `payments`, `docker`, `kubernetes`, `nginx`, `env`, `web`, `webhook`) and 7 regional PII packs (`china`, `pii-us`, `pii-eu-uk`, `pii-jp`, `pii-kr`, `pii-tw`, `pii-latam`).
+- `rulePacks`: 20 built-in rule packs (116 rules) — 13 global packs (`general`, `ai-api`, `ai-tools`, `github`, `dev-saas`, `cloud`, `payments`, `docker`, `kubernetes`, `nginx`, `env`, `web`, `webhook`) and 7 regional PII packs (`china`, `pii-us`, `pii-eu-uk`, `pii-jp`, `pii-kr`, `pii-tw`, `pii-latam`).
 - `getDefaultPackIdsForLocale(options?)` / `getRulesForLocale(options?)`: resolves global packs plus regional PII packs for a BCP 47 `locale` or explicit `regions` (`['CN', 'US', 'EU', 'UK', 'JP', 'KR', 'TW', 'BR']`).
 - `resolveLocaleRegions(locale?)` / `detectSystemLocale()`: exact + longest-prefix BCP 47 locale-to-region resolution helpers.
 - `getEnabledRulePacks(enabledPackIds)` / `getRulesFromPacks(enabledPackIds?)`: pack and rule filters (parameterless `getRulesFromPacks()` stays backward compatible with all `defaultEnabled` packs).

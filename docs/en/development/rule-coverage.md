@@ -4,11 +4,11 @@ This document describes built-in detection coverage, conservative design boundar
 
 ## Built-in rule packs overview
 
-MaskRail currently ships with **20 built-in rule packs / 113 high-precision rules**, organized into **13 global security & secret packs (90 rules)** and **7 regional PII packs (23 rules)**:
+MaskRail currently ships with **20 built-in rule packs / 116 high-precision rules**, organized into **13 global security & secret packs (93 rules)** and **7 regional PII packs (23 rules)**:
 
 ### Global security & secret packs (enabled by default across all locales)
 
-- `general` (18): HTTP auth headers, Bearer tokens, JWTs, cookies, PEM private keys, SSH public keys, generic API keys, structured secret fields, emails, IPv4 addresses, local file paths, URLs with query strings, account IDs, domains, timestamps, and versions.
+- `general` (19): HTTP auth headers, Bearer tokens, JWTs, cookies, PEM private keys, SSH public keys, generic API keys, structured secret fields (including escaped JSON assignments in HAR bodies), emails, IPv4 addresses, local file paths, URLs with sensitive query parameters (high risk) and general URLs with query strings (medium risk), account IDs, domains, timestamps, and versions.
 - `ai-api` (9): OpenAI, Anthropic / Claude, Gemini, OpenRouter, Hugging Face, Groq, Perplexity, Replicate, and xAI API keys.
 - `ai-tools` (3): Claude Code, Codex, MCP server tokens, AI tool session IDs, and MCP env secrets.
 - `github` (1): GitHub personal access tokens (PAT), fine-grained tokens, and OAuth token formats.
@@ -19,7 +19,7 @@ MaskRail currently ships with **20 built-in rule packs / 113 high-precision rule
 - `kubernetes` (4): Kubernetes Secret manifests, selected Secret data fields, and kubeconfig private key data and tokens.
 - `nginx` (2): request-target query strings with sensitive parameter names and `X-Forwarded-For` headers.
 - `env` (2): `.env` secret lines and `.npmrc` registry auth tokens.
-- `web` (6): OAuth client secrets, session IDs, access/refresh token assignments, OAuth callback URLs, Sentry DSNs, and auth tokens.
+- `web` (8): OAuth client secrets, session IDs, access/refresh token assignments (including escaped JSON), OAuth callback URLs, Sentry DSNs, auth tokens, plus W3C HAR 1.2 sensitive header/param pairs (`har-sensitive-pair`) and cookie objects (`har-cookie-object`).
 - `webhook` (8): generic webhooks, Slack, Discord, Feishu/Lark, WeCom, and DingTalk webhooks, plus Slack and Telegram bot tokens.
 
 ### Regional PII packs (enabled by default based on UI locale or region)
@@ -45,15 +45,15 @@ To keep out-of-the-box detection accurate while preventing cross-locale false po
 ## Core sensitive types and rule mapping
 
 - **API keys and provider credentials**: covered by provider-specific packs (`ai-api`, `dev-saas`, `cloud`, `payments`, `github`) and generic assignment rules in `general`.
-- **Auth headers and session tokens**: covered by `authorization-header`, `basic-auth-header`, `bearer-token`, `jwt`, `cookie-header`, and non-header access/refresh token assignment rules.
+- **Auth headers and session tokens**: covered by `authorization-header`, `basic-auth-header`, `bearer-token`, `jwt`, `cookie-header`, W3C HAR 1.2 `har-sensitive-pair` / `har-cookie-object`, and non-header access/refresh token assignment rules.
 - **Private keys and infrastructure configs**: covered by PEM private key blocks, Google service account key fields, `kubernetes` Secret manifests and kubeconfig credentials, `.env` secret lines, and `.npmrc` auth tokens.
 - **Database URLs and webhooks**: covered by the `docker` and `webhook` packs.
-- **Network and host context**: covered by `ipv4`, `private-ipv4`, `url-with-query`, OAuth callback URLs, Nginx sensitive query parameters, and common macOS, Linux, and Windows user file paths.
+- **Network and host context**: covered by `ipv4`, `private-ipv4`, `url-sensitive-query`, `url-with-query`, OAuth callback URLs, Nginx sensitive query parameters, and common macOS, Linux, and Windows user file paths.
 - **Structured identity and payment fields**: covered by `email`, 7 regional PII packs (`china`, `pii-us`, `pii-eu-uk`, `pii-jp`, `pii-kr`, `pii-tw`, `pii-latam` with statutory checksum validation and higher priority than payment cards for 13–19 digit IDs), and Luhn-validated `payment-card-number`.
 
 ## Conservative choices and boundaries
 
-- **Nginx access logs**: covers sensitive request query strings and forwarded IP headers; status codes, user agents, and referers remain generic metadata.
+- **Nginx access logs**: covers sensitive request query strings, forwarded IP headers, and full HTTP(S) URLs with sensitive query parameters in fields such as `Referer`; status codes and user agents remain generic metadata.
 - **AI coding tool logs**: covers common tokens and session IDs for Claude Code, Codex, and MCP; emerging tool-specific formats will be added incrementally.
 - **Unstructured personal names and street addresses**: MaskRail's text engine relies on deterministic rules and mathematical validators rather than noisy regex guessing on free-form names or addresses; review prose documents manually or pair with visual redaction for scanned documents.
 - **Visual redaction boundary**: image and PDF redaction operate via local canvas/rasterized visual masking (stripping selectable text layers) and complement rather than replace deterministic text rules.
@@ -62,7 +62,7 @@ To keep out-of-the-box detection accurate while preventing cross-locale false po
 - `domain`, `timestamp`, and `version` are low-risk metadata rules that frequently match normal diagnostic text.
 - `structured-secret-field` relies on sensitive field names and minimum length constraints, but may still match synthetic placeholder values in documentation or tests.
 - `kubernetes-secret-kind` redacts entire Secret manifest blocks by design, prioritizing safety over preserving manifest details.
-- `url-with-query` treats query strings as medium risk because credentials are often embedded in URL parameters.
+- `url-sensitive-query` classifies HTTP(S) URLs with credential, token, session, or signature parameters as high risk and redacts the entire query string fail-closed; `url-with-query` keeps generic query strings at medium risk to preserve readability under high-risk filters.
 - `payment-card-number` applies Luhn validation to reduce false positives, but users should still review finance-adjacent logs before sharing.
 
 ## Planned rule work

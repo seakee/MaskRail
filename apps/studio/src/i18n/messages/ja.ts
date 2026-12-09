@@ -51,7 +51,7 @@ export const jaMessages = {
 
     'log.eyebrow': 'ログ秘匿化',
     'log.title': '投稿前にログをスキャンし、シークレットを秘匿化。',
-    'log.description': 'ログ、スタックトレース、JSON、YAML、ENV、TOML、設定ファイルを貼り付けます。検出項目を確認して安全なテキストを出力します。',
+    'log.description': 'ログ、スタックトレース、HAR、JSON、YAML、ENV、TOML、設定ファイルを貼り付けます。検出項目を確認して安全なテキストを出力します。',
     'log.placeholder': 'ログ、.env、API 出力、スタックトレースをここに貼り付けます。保存もアップロードもされません。',
     'log.scan': 'スキャン',
     'log.redact': '秘匿化',

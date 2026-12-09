@@ -10,6 +10,10 @@ export type RedactionRule = {
   placeholder: string
   priority?: number
   validate?: (value: string, input: string, match: RegExpExecArray) => boolean
+  narrowOnOverlap?: (
+    candidate: { start: number; end: number; value: string },
+    overlappingAccepted: { start: number; end: number; value: string },
+  ) => { start: number; end: number; value: string } | null
   replace?: (value: string, index: number) => string
   preserve?: 'none' | 'partial' | 'structure'
   examples?: string[]

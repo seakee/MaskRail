@@ -215,7 +215,7 @@ export function LogSanitizerPage() {
               ref={fileInputRef}
               className="visually-hidden"
               type="file"
-              accept=".env,.json,.log,.md,.toml,.txt,.yaml,.yml,application/json,text/plain"
+              accept=".env,.har,.json,.log,.md,.toml,.txt,.yaml,.yml,application/har+json,application/json,text/plain"
               aria-label={t('log.fileInputLabel')}
               onChange={importLocalFile}
             />

@@ -1,9 +1,14 @@
 import type { RulePack } from '@maskrail/core'
 import {
+  buildAssignedSecretPattern,
   isDomainInsideRedactedSpan,
   isInsideRedactedUrlBase,
   isRedactedPlaceholderValue,
+  validateAssignedSecretValue,
 } from './redaction-guards.js'
+
+const SENSITIVE_QUERY_KEY_PATTERN =
+  /^(?:api[_-]?key|apikey|access[_-]?key|client[_-]?secret|token|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|secret|password|passwd|session[_-]?id|sid|csrf[_-]?token|xsrf[_-]?token|sig|signature|x-amz-signature|x-amz-security-token)$/i
 
 export const generalPack: RulePack = {
   id: 'general',
@@ -19,7 +24,7 @@ export const generalPack: RulePack = {
       risk: 'high',
       category: 'credential',
       pattern:
-        /(?:(?<=")Authorization\s*:\s*[^"\n\r]+|(?<=')Authorization\s*:\s*[^'\n\r]+|(?<!["'])Authorization\s*:\s*(?:[^\n\r"']|"[^"\n\r]*"|'[^'\n\r]*')+)/gi,
+        /(?:(?<=")Authorization\s*:\s*[^"\\\n\r]+|(?<=')Authorization\s*:\s*[^'\\\n\r]+|(?<!["'])Authorization\s*:\s*(?:[^\n\r"'\\]|"[^"\\\n\r]*"|'[^'\\\n\r]*')+)/gi,
       placeholder: 'AUTHORIZATION',
       priority: 90,
       validate: (value) => {
@@ -73,7 +78,7 @@ export const generalPack: RulePack = {
       risk: 'high',
       category: 'credential',
       pattern:
-        /(?:(?<=")(?:Set-)?Cookie\s*:\s*[^"\n\r]+|(?<=')(?:Set-)?Cookie\s*:\s*[^'\n\r]+|(?<!["'])(?:Set-)?Cookie\s*:\s*(?:[^\n\r"']|"[^"\n\r]*"|'[^'\n\r]*')+)/gi,
+        /(?:(?<=")(?:Set-)?Cookie\s*:\s*[^"\\\n\r]+|(?<=')(?:Set-)?Cookie\s*:\s*[^'\\\n\r]+|(?<!["'])(?:Set-)?Cookie\s*:\s*(?:[^\n\r"'\\]|"[^"\\\n\r]*"|'[^'\\\n\r]*')+)/gi,
       placeholder: 'COOKIE',
       priority: 90,
       validate: (value) => {
@@ -102,7 +107,7 @@ export const generalPack: RulePack = {
       description: 'SSH public key values can identify machines or accounts.',
       risk: 'medium',
       category: 'identity',
-      pattern: /\b(?:ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp\d+)\s+[A-Za-z0-9+/=]{40,}(?:\s+[^\n\r]+)?/g,
+      pattern: /\b(?:ssh-rsa|ssh-ed25519|ecdsa-sha2-nistp\d+)\s+[A-Za-z0-9+/=]{40,}(?:\s+[^\n\r"'\\]+)?/g,
       placeholder: 'SSH_PUBLIC_KEY',
       priority: 15,
       preserve: 'structure',
@@ -114,9 +119,10 @@ export const generalPack: RulePack = {
       description: 'Generic API key assignment or JSON field.',
       risk: 'high',
       category: 'credential',
-      pattern: /["']?\b(?:api[_-]?key|apikey|access[_-]?key|client[_-]?secret)\b["']?\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{16,}["']?/gi,
+      pattern: buildAssignedSecretPattern('api[_-]?key|apikey|access[_-]?key|client[_-]?secret', 16),
       placeholder: 'API_KEY',
       priority: 1,
+      validate: validateAssignedSecretValue,
       preserve: 'structure',
       examples: ['api_key=abc123456789abcdef123456789'],
     },
@@ -126,9 +132,13 @@ export const generalPack: RulePack = {
       description: 'JSON, YAML, TOML, or config field containing password, secret, token, or key material.',
       risk: 'high',
       category: 'credential',
-      pattern: /["']?\b(?:password|passwd|pass|secret|token|access[_-]?token|refresh[_-]?token|auth[_-]?token|private[_-]?key)\b["']?\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{12,}["']?/gi,
+      pattern: buildAssignedSecretPattern(
+        'password|passwd|pass|secret|token|access[_-]?token|refresh[_-]?token|auth[_-]?token|private[_-]?key',
+        12,
+      ),
       placeholder: 'SECRET_FIELD',
       priority: 5,
+      validate: validateAssignedSecretValue,
       preserve: 'structure',
       examples: ['"refresh_token": "abcdefghijklmnopqrstuvwxyz123456"'],
     },
@@ -180,22 +190,116 @@ export const generalPack: RulePack = {
       examples: ['/Users/john/project/app'],
     },
     {
+      id: 'url-sensitive-query',
+      name: 'URL with Sensitive Query Parameter',
+      description: 'HTTP(S) URL containing HTTP userinfo credentials or sensitive query parameters (tokens, keys, sessions, signatures).',
+      risk: 'high',
+      category: 'credential',
+      pattern:
+        /https?:\/\/(?:[^\s"'<>,;()@/?:\\]+:[^\s"'<>,;()@/?\\]+@[^\s"'<>,;()?\\]+(?:\?[^\s"'<>,;()\\]+)?|[^\s"'<>,;()?\\]+\?[^\s"'<>,;()\\]+)/gi,
+      placeholder: 'URL_SENSITIVE_QUERY',
+      priority: 85,
+      validate: (value) => {
+        const userinfoMatch = /^https?:\/\/([^:\s"'<>,;()@/?\\]+):([^@\s"'<>,;()/?\\]+)@/i.exec(value)
+        const hasUnredactedUserinfo =
+          userinfoMatch !== null &&
+          !userinfoMatch[1].includes('[REDACTED_') &&
+          !userinfoMatch[2].includes('[REDACTED_')
+        if (hasUnredactedUserinfo) {
+          return true
+        }
+        const queryIndex = value.indexOf('?')
+        if (queryIndex === -1) {
+          return false
+        }
+        const rawQuery = value.slice(queryIndex + 1)
+        if (/^\[REDACTED_[A-Z0-9_]+\]$/.test(rawQuery)) {
+          return false
+        }
+        const hashIndex = rawQuery.indexOf('#')
+        const query = hashIndex === -1 ? rawQuery : rawQuery.slice(0, hashIndex)
+        if (!query || /^\[REDACTED_[A-Z0-9_]+\]$/.test(query)) {
+          return false
+        }
+        for (const segment of query.split('&')) {
+          const eqIndex = segment.indexOf('=')
+          if (eqIndex <= 0) {
+            continue
+          }
+          const rawKey = segment.slice(0, eqIndex)
+          const rawVal = segment.slice(eqIndex + 1)
+          if (!rawVal || isRedactedPlaceholderValue(rawVal) || /\[REDACTED_[A-Z0-9_]+\]/.test(rawVal)) {
+            continue
+          }
+          let decodedKey = rawKey
+          try {
+            decodedKey = decodeURIComponent(rawKey)
+          } catch {
+            decodedKey = rawKey
+          }
+          if (SENSITIVE_QUERY_KEY_PATTERN.test(rawKey) || SENSITIVE_QUERY_KEY_PATTERN.test(decodedKey)) {
+            return true
+          }
+        }
+        return false
+      },
+      preserve: 'structure',
+      examples: ['https://api.example.com/v1/export?api_key=demo_tok_1234567890&user=alice'],
+    },
+    {
       id: 'url-with-query',
       name: 'URL with Query String',
       description: 'URL containing query parameters or HTTP userinfo credentials that may include secrets.',
       risk: 'medium',
       category: 'network',
       pattern:
-        /https?:\/\/(?:[^\s"'<>,;()@/?:]+:[^\s"'<>,;()@/?]+@[^\s"'<>,;()?]+(?:\?[^\s"'<>)]+)?|[^\s"'<>,;()?]+\?[^\s"'<>)]+)/gi,
+        /https?:\/\/(?:[^\s"'<>,;()@/?:\\]+:[^\s"'<>,;()@/?\\]+@[^\s"'<>,;()?\\]+(?:\?[^\s"'<>,;()\\]+)?|[^\s"'<>,;()?\\]+\?[^\s"'<>,;()\\]+)/gi,
       placeholder: 'URL_QUERY',
+      priority: 35,
       validate: (value) => {
+        const userinfoMatch = /^https?:\/\/([^:\s"'<>,;()@/?\\]+):([^@\s"'<>,;()/?\\]+)@/i.exec(value)
         const hasUnredactedUserinfo =
-          /^https?:\/\/[^\s"'<>,;()@/?:]+:[^\s"'<>,;()@/?]+@/i.test(value)
+          userinfoMatch !== null &&
+          !userinfoMatch[1].includes('[REDACTED_') &&
+          !userinfoMatch[2].includes('[REDACTED_')
+
+        let hasUnredactedQuery = false
         const queryIndex = value.indexOf('?')
-        const hasUnredactedQuery =
-          queryIndex !== -1 &&
-          !/^\[REDACTED_[A-Z0-9_]+\]$/.test(value.slice(queryIndex + 1))
+        if (queryIndex !== -1) {
+          const rawQuery = value.slice(queryIndex + 1)
+          if (!/\[REDACTED_[A-Z0-9_]+\]|\d{3}\*{4}\d{4}|\d{6}\*{8,12}[0-9Xx]|\*{3}@|\.x\.x\b/.test(rawQuery)) {
+            const hashIndex = rawQuery.indexOf('#')
+            const query = hashIndex === -1 ? rawQuery : rawQuery.slice(0, hashIndex)
+            hasUnredactedQuery = query.split('&').some((segment) => {
+              if (!segment) {
+                return false
+              }
+              const eqIndex = segment.indexOf('=')
+              const val = eqIndex === -1 ? segment : segment.slice(eqIndex + 1)
+              if (!val) {
+                return false
+              }
+              return !isRedactedPlaceholderValue(val) && !val.includes('***@') && !val.includes('.x.x')
+            })
+          }
+        }
+
         return hasUnredactedUserinfo || hasUnredactedQuery
+      },
+      narrowOnOverlap: (candidate, overlappingAccepted) => {
+        const queryOffset = candidate.value.indexOf('?')
+        if (queryOffset === -1) {
+          return null
+        }
+        const queryStart = candidate.start + queryOffset
+        if (overlappingAccepted.end <= queryStart) {
+          return {
+            start: queryStart,
+            end: candidate.end,
+            value: candidate.value.slice(queryOffset),
+          }
+        }
+        return null
       },
       preserve: 'structure',
       examples: ['https://example.com/callback?token=abc123'],

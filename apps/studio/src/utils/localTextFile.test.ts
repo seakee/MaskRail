@@ -11,6 +11,26 @@ describe('readLocalTextFile', () => {
     })
   })
 
+  it('accepts .har files with empty or application/har+json MIME types', async () => {
+    const harBody = '{"log":{"version":"1.2","entries":[]}}'
+    const emptyMimeHar = new File([harBody], 'capture.har', { type: '' })
+    const typedMimeHar = new File([harBody], 'capture.har', { type: 'application/har+json' })
+    const mimeOnlyHar = new File([harBody], 'capture', { type: 'application/har+json' })
+
+    await expect(readLocalTextFile(emptyMimeHar)).resolves.toMatchObject({
+      name: 'capture.har',
+      text: harBody,
+    })
+    await expect(readLocalTextFile(typedMimeHar)).resolves.toMatchObject({
+      name: 'capture.har',
+      text: harBody,
+    })
+    await expect(readLocalTextFile(mimeOnlyHar)).resolves.toMatchObject({
+      name: 'capture',
+      text: harBody,
+    })
+  })
+
   it('rejects unsupported files', async () => {
     const file = new File(['binary'], 'archive.zip', { type: 'application/zip' })
 

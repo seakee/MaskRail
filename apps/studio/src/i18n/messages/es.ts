@@ -51,7 +51,7 @@ export const esMessages = {
 
     'log.eyebrow': 'Saneador de logs',
     'log.title': 'Escanea logs y redacta secretos antes de publicar.',
-    'log.description': 'Pega logs, trazas, JSON, YAML, ENV, TOML o archivos de configuración. Revisa los hallazgos y exporta texto seguro.',
+    'log.description': 'Pega logs, trazas, HAR, JSON, YAML, ENV, TOML o archivos de configuración. Revisa los hallazgos y exporta texto seguro.',
     'log.placeholder': 'Pega aquí logs, archivos .env, salidas de API o trazas. Nada se guarda ni se sube.',
     'log.scan': 'Escanear',
     'log.redact': 'Redactar',

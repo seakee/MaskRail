@@ -15,7 +15,19 @@ function token(placeholder: string, index: number) {
 }
 
 function replaceAssignedValue(value: string, replacement: string) {
-  return value.replace(/([:=：]\s*["']?)([^"'\s,}#;]+)(["']?)/, `$1${replacement}$3`)
+  if (/^[^:=：]+[:=：]\s*\\"(?:\\\\(?:\\\\|\\"|[^"\\\s])|\\[^"\\\s]|[^"\\\s])+\\"$/.test(value)) {
+    return value.replace(
+      /^([^:=：]+[:=：]\s*\\")((?:\\\\(?:\\\\|\\"|[^"\\\s])|\\[^"\\\s]|[^"\\\s])+)(\\")$/,
+      `$1${replacement}$3`,
+    )
+  }
+  if (/^[^:=：]+[:=：]\s*"(?:\\[^\s]|[^"\\\s])+"$/.test(value)) {
+    return value.replace(/^([^:=：]+[:=：]\s*")((?:\\[^\s]|[^"\\\s])+)(")$/, `$1${replacement}$3`)
+  }
+  if (/^[^:=：]+[:=：]\s*'[^'\s]+'$/.test(value)) {
+    return value.replace(/^([^:=：]+[:=：]\s*')([^'\s]+)(')$/, `$1${replacement}$3`)
+  }
+  return value.replace(/^([^:=：]+[:=：]\s*(?:\\"|["'])?)([^"'\\\s,}#;]+)((?:\\"|["'])?)$/, `$1${replacement}$3`)
 }
 
 function replaceQuotedField(value: string, replacement: string) {
@@ -35,6 +47,24 @@ function digitsOnly(value: string) {
 
 function assigned(placeholder: string): Replacement {
   return (value, index) => replaceAssignedValue(value, token(placeholder, index))
+}
+
+function replaceUrlQueryAndCredentials(value: string, index: number) {
+  if (value.startsWith('?')) {
+    return `?${token('QUERY', index)}`
+  }
+  if (/^https?:\/\/(?:[^/\s@]+@)?[A-Za-z0-9.-]+\.s3(?:[.-][A-Za-z0-9-]+)?\.amazonaws\.com\//i.test(value)) {
+    return token('S3_URL', index)
+  }
+  let next = value.replace(
+    /^(https?:\/\/)[^\s"'<>,;()@/?:\\]+:[^\s"'<>,;()@/?\\]+@/i,
+    `$1${token('URL_CREDENTIALS', index)}@`,
+  )
+  const queryIndex = next.indexOf('?')
+  if (queryIndex !== -1 && !/^\[REDACTED_[A-Z0-9_]+\]$/.test(next.slice(queryIndex + 1))) {
+    next = `${next.slice(0, queryIndex)}?${token('QUERY', index)}`
+  }
+  return next
 }
 
 const replacements: Record<string, Replacement> = {
@@ -74,17 +104,12 @@ const replacements: Record<string, Replacement> = {
     value.replace(/(^\s*[A-Za-z0-9_.-]+\s*:\s*)([A-Za-z0-9+/=]{12,})/m, `$1${token('KUBERNETES_SECRET_DATA', index)}`),
   'aws-access-key-id': (value, index) =>
     /^(AKIA|ASIA)/.test(value) ? `${value.slice(0, 4)}[REDACTED_AWS_ACCESS_KEY_ID_${index}]` : value,
-  'url-with-query': (value, index) => {
-    let next = value.replace(
-      /^(https?:\/\/)[^\s"'<>,;()@/?:]+:[^\s"'<>,;()@/?]+@/i,
-      `$1${token('URL_CREDENTIALS', index)}@`,
-    )
-    const queryIndex = next.indexOf('?')
-    if (queryIndex !== -1 && !/^\[REDACTED_[A-Z0-9_]+\]$/.test(next.slice(queryIndex + 1))) {
-      next = `${next.slice(0, queryIndex)}?${token('QUERY', index)}`
-    }
-    return next
-  },
+  'url-sensitive-query': replaceUrlQueryAndCredentials,
+  'url-with-query': replaceUrlQueryAndCredentials,
+  'har-sensitive-pair': (value, index) =>
+    value.replace(/^("value"\s*:\s*")((?:\\.|[^"\\\r\n])+)(")$/, `$1${token('HAR_SECRET', index)}$3`),
+  'har-cookie-object': (value, index) =>
+    value.replace(/^("value"\s*:\s*")((?:\\.|[^"\\\r\n])+)(")$/, `$1${token('HAR_COOKIE', index)}$3`),
   'nginx-request-target-query': (value, index) =>
     value.replace(/(\s+\S+?)\?([^\s]+)/, `$1?[REDACTED_QUERY_${index}]`),
   'account-id': (value, index) =>

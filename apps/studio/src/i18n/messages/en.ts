@@ -92,7 +92,7 @@ export const enMessages = {
 
     'log.eyebrow': 'Log Sanitizer',
     'log.title': 'Scan logs and redact secrets before posting.',
-    'log.description': 'Paste logs, stack traces, JSON, YAML, ENV, TOML, or config files. Review findings, then export safe text.',
+    'log.description': 'Paste logs, stack traces, HAR, JSON, YAML, ENV, TOML, or config files. Review findings, then export safe text.',
     'log.placeholder': 'Paste logs, .env files, API output, or stack traces here. Nothing is stored or uploaded.',
     'log.scan': 'Scan',
     'log.redact': 'Redact',
@@ -206,7 +206,7 @@ export const enMessages = {
     'log.fileInputLabel': 'Import a local text file',
     'log.fileLoaded': 'Loaded {name} locally. Nothing was uploaded.',
     'log.fileTooLarge': 'The file is larger than the 5 MiB local processing limit.',
-    'log.fileUnsupported': 'Choose a UTF-8 text, log, JSON, YAML, ENV, TOML, or Markdown file.',
+    'log.fileUnsupported': 'Choose a UTF-8 text, log, HAR, JSON, YAML, ENV, TOML, or Markdown file.',
     'log.fileInvalidUtf8': 'The selected file is not valid UTF-8 text.',
     'log.fileReadFailed': 'The browser could not read this local file.',
     'log.confirmClear': 'Confirm clear',

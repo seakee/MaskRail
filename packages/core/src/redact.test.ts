@@ -148,4 +148,67 @@ describe('redaction core', () => {
     expect(findings[1]?.replacement).toBe('[REDACTED_TOKEN_2]')
     expect(redactText(input, findings).output).toBe('token_skip [REDACTED_TOKEN_1] [REDACTED_TOKEN_2]')
   })
+
+  it('narrows overlapping lower-priority candidates via narrowOnOverlap while preserving higher-priority spans', () => {
+    const innerTokenRule: RedactionRule = {
+      id: 'inner-token',
+      name: 'Inner Token',
+      description: 'High-priority inner token',
+      risk: 'high',
+      category: 'credential',
+      pattern: /TOK_[A-Z0-9]+/g,
+      placeholder: 'INNER_TOKEN',
+      priority: 50,
+    }
+    const containerWithSuffixRule: RedactionRule = {
+      id: 'container-suffix',
+      name: 'Container With Suffix',
+      description: 'Medium-priority container that narrows to its ?suffix when an inner token sits in the prefix',
+      risk: 'medium',
+      category: 'network',
+      pattern: /https:\/\/[^\s?]+\?[^\s]+/g,
+      placeholder: 'SUFFIX',
+      narrowOnOverlap: (candidate, overlappingAccepted) => {
+        const qOffset = candidate.value.indexOf('?')
+        if (qOffset === -1) {
+          return null
+        }
+        const qStart = candidate.start + qOffset
+        if (overlappingAccepted.end <= qStart) {
+          return {
+            start: qStart,
+            end: candidate.end,
+            value: candidate.value.slice(qOffset),
+          }
+        }
+        return null
+      },
+      replace: (value, index) => (value.startsWith('?') ? `?[REDACTED_SUFFIX_${index}]` : value),
+    }
+
+    // Multiple higher-priority tokens before ?suffix: narrows once and still verifies against all accepted spans
+    const multiPathInput = 'https://example.com/a/TOK_111/b/TOK_222/view?page=2&custom=raw'
+    const multiFindings = scanText(multiPathInput, [innerTokenRule, containerWithSuffixRule])
+    expect(multiFindings.map((f) => f.ruleId)).toEqual(['inner-token', 'inner-token', 'container-suffix'])
+    expect(redactText(multiPathInput, multiFindings).output).toBe(
+      'https://example.com/a/[REDACTED_INNER_TOKEN_1]/b/[REDACTED_INNER_TOKEN_2]/view?[REDACTED_SUFFIX_1]',
+    )
+
+    // Higher-priority token inside ?suffix: narrowOnOverlap returns null so container is dropped cleanly
+    const queryOverlapInput = 'https://example.com/a/TOK_111/view?q=TOK_222'
+    const queryFindings = scanText(queryOverlapInput, [innerTokenRule, containerWithSuffixRule])
+    expect(queryFindings.map((f) => f.ruleId)).toEqual(['inner-token', 'inner-token'])
+    expect(redactText(queryOverlapInput, queryFindings).output).toBe(
+      'https://example.com/a/[REDACTED_INNER_TOKEN_1]/view?q=[REDACTED_INNER_TOKEN_2]',
+    )
+
+    // Non-shrinking callback return values are safely ignored without looping
+    const invalidNarrowRule: RedactionRule = {
+      ...containerWithSuffixRule,
+      id: 'invalid-narrow',
+      narrowOnOverlap: (candidate) => ({ ...candidate }),
+    }
+    const invalidFindings = scanText(multiPathInput, [innerTokenRule, invalidNarrowRule])
+    expect(invalidFindings.map((f) => f.ruleId)).toEqual(['inner-token', 'inner-token'])
+  })
 })

@@ -45,6 +45,23 @@ describe('rule packs', () => {
     }
   })
 
+  it('matches the expected 20-pack / 116-rule built-in inventory', () => {
+    const globalPacks = rulePacks.filter((pack) => pack.scope === 'global')
+    const regionalPacks = rulePacks.filter((pack) => pack.scope === 'regional')
+    const totalRules = rulePacks.reduce((sum, pack) => sum + pack.rules.length, 0)
+    const globalRules = globalPacks.reduce((sum, pack) => sum + pack.rules.length, 0)
+    const regionalRules = regionalPacks.reduce((sum, pack) => sum + pack.rules.length, 0)
+
+    expect(rulePacks).toHaveLength(20)
+    expect(globalPacks).toHaveLength(13)
+    expect(regionalPacks).toHaveLength(7)
+    expect(totalRules).toBe(116)
+    expect(globalRules).toBe(93)
+    expect(regionalRules).toBe(23)
+    expect(rulePacks.find((pack) => pack.id === 'general')?.rules).toHaveLength(19)
+    expect(rulePacks.find((pack) => pack.id === 'web')?.rules).toHaveLength(8)
+  })
+
   it('respects disabled rule packs', () => {
     const input = `AWS_ACCESS_KEY_ID=${awsAccessKeyIdExample}`
 

@@ -119,7 +119,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const byId = new Map(responses.map((r) => [r.id, r]))
     expect(byId.get(1)?.result).toMatchObject({
       protocolVersion: '2024-11-05',
-      serverInfo: { name: 'maskrail-mcp', version: '0.5.0' },
+      serverInfo: { name: 'maskrail-mcp', version: '0.5.1' },
     })
     expect(byId.get(2)?.result).toEqual({})
 

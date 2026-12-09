@@ -869,4 +869,753 @@ describe('rule pack redaction integration', () => {
     expect(output).not.toContain(pmakUpper)
     expect(scanText(output, allRules)).toEqual([])
   })
+
+  it('redacts escaped JSON credentials inside HAR postData.text and response.content.text while preserving valid outer and inner JSON', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const refreshVal = 'rt_escaped_secret_1234567890abcd'
+    const passwordVal = 'PassEscaped_99887766'
+    const apiKeyVal = 'ak_escaped_secret_1234567890abcd'
+    const sessionVal = 'sess_escaped_secret_1234567890ab'
+    const clientSecretVal = 'cs_escaped_secret_1234567890abcd'
+    const accessVal = 'at_escaped_secret_1234567890abcd'
+
+    const harFragment = JSON.stringify({
+      postData: {
+        mimeType: 'application/json',
+        text: JSON.stringify({
+          password: passwordVal,
+          refresh_token: refreshVal,
+          api_key: apiKeyVal,
+          session_id: sessionVal,
+          client_secret: clientSecretVal,
+        }),
+      },
+      response: {
+        content: {
+          mimeType: 'application/json',
+          text: JSON.stringify({
+            access_token: accessVal,
+            refresh_token: refreshVal,
+          }),
+        },
+      },
+    })
+
+    const pass1 = scanText(harFragment, allRules)
+    const { output } = redactText(harFragment, pass1)
+
+    for (const secret of [refreshVal, passwordVal, apiKeyVal, sessionVal, clientSecretVal, accessVal]) {
+      expect(output).not.toContain(secret)
+    }
+
+    const parsedOuter = JSON.parse(output) as {
+      postData: { text: string }
+      response: { content: { text: string } }
+    }
+    const parsedReqBody = JSON.parse(parsedOuter.postData.text) as Record<string, string>
+    const parsedRespBody = JSON.parse(parsedOuter.response.content.text) as Record<string, string>
+
+    expect(parsedReqBody.password).toMatch(/^\[REDACTED_SECRET_FIELD_\d+\]$/)
+    expect(parsedReqBody.refresh_token).toMatch(/^\[REDACTED_TOKEN_\d+\]$/)
+    expect(parsedReqBody.api_key).toMatch(/^\[REDACTED_API_KEY_\d+\]$/)
+    expect(parsedReqBody.session_id).toMatch(/^\[REDACTED_SESSION_ID_\d+\]$/)
+    expect(parsedReqBody.client_secret).toMatch(/^\[REDACTED_OAUTH_CLIENT_SECRET_\d+\]$/)
+    expect(parsedRespBody.access_token).toMatch(/^\[REDACTED_TOKEN_\d+\]$/)
+    expect(parsedRespBody.refresh_token).toMatch(/^\[REDACTED_TOKEN_\d+\]$/)
+    expect(scanText(output, allRules)).toEqual([])
+  })
+
+  it('redacts sensitive URL queries at high risk fail-closed while preserving medium-risk benign queries and pass-2 idempotency', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+
+    // Sensitive query with sibling email and custom secret param -> entire query redacted fail-closed at high risk
+    const sensitiveUrl =
+      'https://api.example.com/v1/export?api_key=demo_tok_1234567890&user=alice@example.com&custom_secret=raw123'
+    const sensitiveFindings = scanText(sensitiveUrl, allRules)
+    expect(sensitiveFindings.map((f) => ({ id: f.ruleId, risk: f.risk }))).toEqual([
+      { id: 'url-sensitive-query', risk: 'high' },
+    ])
+    const sensitiveRedacted = redactText(sensitiveUrl, sensitiveFindings)
+    expect(sensitiveRedacted.output).toBe('https://api.example.com/v1/export?[REDACTED_QUERY_1]')
+    expect(sensitiveRedacted.output).not.toContain('demo_tok_1234567890')
+    expect(sensitiveRedacted.output).not.toContain('alice@example.com')
+    expect(sensitiveRedacted.output).not.toContain('raw123')
+    expect(scanText(sensitiveRedacted.output, allRules)).toEqual([])
+
+    // URL-encoded sensitive key + userinfo + fragment
+    const encodedUrl = 'https://admin:SecretPass99@api.example.com/v1/export?%61pi_key=demo_tok_9876543210#frag'
+    const encodedRedacted = redactText(encodedUrl, scanText(encodedUrl, allRules))
+    expect(encodedRedacted.output).toBe(
+      'https://[REDACTED_URL_CREDENTIALS_1]@api.example.com/v1/export?[REDACTED_QUERY_1]',
+    )
+    expect(scanText(encodedRedacted.output, allRules)).toEqual([])
+
+    // Nginx combined log Referer containing a sensitive query
+    const nginxCombined =
+      '203.0.113.10 - - [09/Dec/2026:10:00:00 +0000] "GET /dashboard HTTP/1.1" 200 1234 "https://api.example.com/v1/export?api_key=demo_tok_1234567890&user=alice@example.com" "Mozilla/5.0"'
+    const nginxFindings = scanText(nginxCombined, allRules)
+    expect(nginxFindings.some((f) => f.ruleId === 'url-sensitive-query' && f.risk === 'high')).toBe(true)
+    const nginxRedacted = redactText(nginxCombined, nginxFindings)
+    expect(nginxRedacted.output).toContain('"https://api.example.com/v1/export?[REDACTED_QUERY_1]"')
+    expect(nginxRedacted.output).not.toContain('demo_tok_1234567890')
+    expect(nginxRedacted.output).not.toContain('alice@example.com')
+    expect(scanText(nginxRedacted.output, allRules)).toEqual([])
+
+    // Benign query stays medium-risk so --min-risk high ignores it
+    const benignUrl = 'https://example.com/list?page=2&sort=asc'
+    const benignHighOnly = scanText(benignUrl, allRules, { filter: (c) => c.risk === 'high' })
+    expect(benignHighOnly).toEqual([])
+    const benignAll = scanText(benignUrl, allRules)
+    expect(benignAll.map((f) => ({ id: f.ruleId, risk: f.risk }))).toEqual([
+      { id: 'url-with-query', risk: 'medium' },
+    ])
+
+    // Non-sensitive query param containing an inner high-risk provider key stays pass-2 idempotent
+    const syntheticKey = ['sk', 'proj', 'c'.repeat(24)].join('-')
+    for (const urlWithInnerKey of [
+      `https://example.com/search?q=${syntheticKey}`,
+      `https://example.com/search?page=2&q=${syntheticKey}`,
+    ]) {
+      const pass1 = scanText(urlWithInnerKey, allRules)
+      const { output } = redactText(urlWithInnerKey, pass1)
+      expect(output).not.toContain(syntheticKey)
+      expect(scanText(output, allRules)).toEqual([])
+    }
+
+    // OAuth callback URL (priority 87) remains above url-sensitive-query (priority 86)
+    const oauthUrl = 'https://app.example.com/callback?code=abc123&state=secret&token=tok_demo_99887766'
+    const oauthFindings = scanText(oauthUrl, allRules)
+    expect(oauthFindings.map((f) => f.ruleId)).toEqual(['oauth-code-url'])
+    expect(scanText(redactText(oauthUrl, oauthFindings).output, allRules)).toEqual([])
+  })
+
+  it('redacts HAR 1.2 sensitive pairs and cookie objects while avoiding false positives and preserving pass-2 idempotency', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+
+    // Positive HAR sensitive pairs: HTTP/2 lowercase headers, reversed key order, escaped quotes in value, queryString/postData.params
+    const positiveCases = [
+      { json: '{"name":"authorization","value":"Bearer har_bearer_secret_1234567890"}', secret: 'har_bearer_secret_1234567890' },
+      { json: '{"name":"cookie","value":"prefs=\\"dark\\"; sid=har_cookie_secret_9988"}', secret: 'har_cookie_secret_9988' },
+      { json: '{"name":"set-cookie","value":"sid=har_set_cookie_7766; Path=/; HttpOnly"}', secret: 'har_set_cookie_7766' },
+      { json: '{"name":"x-api-key","value":"har_apikey_short_123"}', secret: 'har_apikey_short_123' },
+      { json: '{"name":"cf-access-jwt-assertion","value":"cf_jwt_opaque_value_123"}', secret: 'cf_jwt_opaque_value_123' },
+      { json: '{"value":"sess_reversed_99887766","name":"session_id"}', secret: 'sess_reversed_99887766' },
+      { json: '{"name":"client_secret","value":"cs_form_param_99887766"}', secret: 'cs_form_param_99887766' },
+    ]
+
+    for (const { json, secret } of positiveCases) {
+      const pass1 = scanText(json, allRules)
+      expect(pass1.map((f) => f.ruleId), `expected har-sensitive-pair on ${json}`).toEqual(['har-sensitive-pair'])
+      const { output } = redactText(json, pass1)
+      expect(output).not.toContain(secret)
+      expect(() => JSON.parse(output), `redacted HAR pair must remain valid JSON: ${output}`).not.toThrow()
+      expect(scanText(output, allRules), `pass-2 failed for ${json} -> ${output}`).toEqual([])
+    }
+
+    // Priority interaction: sensitive cookie with httpOnly -> har-sensitive-pair (88) beats har-cookie-object (86)
+    const sensitiveCookie = '{"name":"session_id","value":"sess_priority_123456","httpOnly":true}'
+    const sensitiveCookiePass1 = scanText(sensitiveCookie, allRules)
+    expect(sensitiveCookiePass1.map((f) => f.ruleId)).toEqual(['har-sensitive-pair'])
+    const sensitiveCookieRedacted = redactText(sensitiveCookie, sensitiveCookiePass1)
+    expect(sensitiveCookieRedacted.output).toBe(
+      '{"name":"session_id","value":"[REDACTED_HAR_SECRET_1]","httpOnly":true}',
+    )
+    expect(scanText(sensitiveCookieRedacted.output, allRules)).toEqual([])
+
+    // Custom cookie object with sibling domain + expires: all 3 redact in Pass 1 and Pass 2 is empty
+    const customCookie =
+      '{"name":"_acme_u","value":"opaque_cookie_val","domain":"api.example.com","expires":"2026-12-09T12:00:00Z","httpOnly":true,"sameSite":"Lax"}'
+    const customCookiePass1 = scanText(customCookie, allRules)
+    expect(customCookiePass1.map((f) => f.ruleId).sort()).toEqual(['domain', 'har-cookie-object', 'timestamp'])
+    const customCookieRedacted = redactText(customCookie, customCookiePass1)
+    expect(customCookieRedacted.output).not.toContain('opaque_cookie_val')
+    expect(customCookieRedacted.output).not.toContain('api.example.com')
+    expect(customCookieRedacted.output).not.toContain('2026-12-09T12:00:00Z')
+    expect(() => JSON.parse(customCookieRedacted.output)).not.toThrow()
+    expect(scanText(customCookieRedacted.output, allRules)).toEqual([])
+
+    // Negative cases: neither har-sensitive-pair nor har-cookie-object may fire
+    const negativeCases = [
+      '{"name":":authority","value":"api.example.com"}',
+      '{"name":"author","value":"Alice"}',
+      '{"name":"content-type","value":"application/json"}',
+      '{"name":"accept","value":"*/*"}',
+      '{"name":"user-agent","value":"Mozilla/5.0"}',
+      '{"name":"host","value":"api.example.com"}',
+      '{"name":"origin","value":"https://app.example.com"}',
+      '{"name":"referer","value":"https://app.example.com/docs"}',
+      '{"name":"cache-control","value":"no-cache"}',
+      '{"name":"sec-fetch-site","value":"same-origin"}',
+      '{"name":"constructor","value":"Object"}',
+      '{"name":"toString","value":"fn"}',
+      '{"name":"auth-toolkit","version":"1.0.0","value":"pkg-metadata","scripts":{"build":"tsc"}}',
+    ]
+
+    for (const benignJson of negativeCases) {
+      const findings = scanText(benignJson, allRules)
+      const harRuleIds = findings
+        .map((f) => f.ruleId)
+        .filter((id) => id === 'har-sensitive-pair' || id === 'har-cookie-object')
+      expect(harRuleIds, `unexpected HAR rule hit on ${benignJson}`).toEqual([])
+    }
+  })
+
+  it('redacts a complete realistic W3C HAR 1.2 document with valid JSON output, zero leaked secrets, and pass-2 idempotency', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const bearerToken = 'har_full_bearer_9988776655443322'
+    const headerApiKey = 'har_full_x_api_key_887766'
+    const queryApiKey = 'har_query_api_key_1234567890'
+    const customQuerySecret = 'raw_custom_query_secret_99'
+    const refererToken = 'har_referer_token_1234567890'
+    const cookieSid = 'har_cookie_sid_1234567890'
+    const customCookieVal = 'opaque_acme_cookie_778899'
+    const formClientSecret = 'har_form_client_secret_1234567890'
+    const bodyPassword = 'HarBodyPassword_998877'
+    const bodyRefresh = 'har_body_refresh_1234567890abcdef'
+    const respAccess = 'har_resp_access_1234567890abcdef'
+    const respCookieVal = 'har_resp_cookie_556677'
+    const setCookieHeaderVal = 'sid=har_resp_set_cookie_4455; Path=/; HttpOnly'
+
+    const harFixture = JSON.stringify(
+      {
+        log: {
+          version: '1.2',
+          creator: { name: 'WebInspector', version: '537.36' },
+          entries: [
+            {
+              startedDateTime: '2026-12-09T12:00:00.000Z',
+              serverIPAddress: '203.0.113.10',
+              request: {
+                method: 'POST',
+                url: `https://api.example.com/v1/export?api_key=${queryApiKey}&user=alice@example.com&custom_secret=${customQuerySecret}`,
+                httpVersion: 'http/2.0',
+                headers: [
+                  { name: ':authority', value: 'api.example.com' },
+                  { name: 'authorization', value: `Bearer ${bearerToken}` },
+                  { name: 'cookie', value: `session_id=${cookieSid}; _acme_u=${customCookieVal}` },
+                  { name: 'x-api-key', value: headerApiKey },
+                  { name: 'content-type', value: 'application/json' },
+                  { name: 'referer', value: `https://app.example.com/login?token=${refererToken}` },
+                ],
+                cookies: [
+                  { name: 'session_id', value: cookieSid, httpOnly: true },
+                  {
+                    name: '_acme_u',
+                    value: customCookieVal,
+                    domain: 'api.example.com',
+                    expires: '2026-12-09T18:00:00Z',
+                    httpOnly: true,
+                    sameSite: 'Lax',
+                  },
+                ],
+                queryString: [
+                  { name: 'api_key', value: queryApiKey },
+                  { name: 'page', value: '2' },
+                ],
+                postData: {
+                  mimeType: 'application/json',
+                  params: [
+                    { name: 'grant_type', value: 'refresh_token' },
+                    { name: 'client_secret', value: formClientSecret },
+                  ],
+                  text: JSON.stringify({
+                    password: bodyPassword,
+                    refresh_token: bodyRefresh,
+                    next_url: `https://api.example.com/v1/done?api_key=${queryApiKey}`,
+                  }),
+                },
+              },
+              response: {
+                status: 200,
+                headers: [
+                  { name: 'content-type', value: 'application/json' },
+                  { name: 'set-cookie', value: setCookieHeaderVal },
+                ],
+                cookies: [
+                  {
+                    name: '_resp_track',
+                    value: respCookieVal,
+                    expires: '2026-12-10T00:00:00Z',
+                  },
+                ],
+                content: {
+                  mimeType: 'application/json',
+                  text: JSON.stringify({
+                    access_token: respAccess,
+                    refresh_token: bodyRefresh,
+                  }),
+                },
+              },
+            },
+          ],
+        },
+      },
+      null,
+      2,
+    )
+
+    const pass1 = scanText(harFixture, allRules)
+    const { output } = redactText(harFixture, pass1)
+
+    for (const secret of [
+      bearerToken,
+      headerApiKey,
+      queryApiKey,
+      customQuerySecret,
+      refererToken,
+      cookieSid,
+      customCookieVal,
+      formClientSecret,
+      bodyPassword,
+      bodyRefresh,
+      respAccess,
+      respCookieVal,
+      'har_resp_set_cookie_4455',
+      'alice@example.com',
+    ]) {
+      expect(output, `HAR output must not leak ${secret}`).not.toContain(secret)
+    }
+
+    // Outer HAR JSON and inner escaped JSON bodies must both remain valid JSON
+    const parsedHar = JSON.parse(output) as {
+      log: {
+        entries: Array<{
+          request: {
+            headers: Array<{ name: string; value: string }>
+            queryString: Array<{ name: string; value: string }>
+            postData: { params: Array<{ name: string; value: string }>; text: string }
+          }
+          response: {
+            content: { text: string }
+          }
+        }>
+      }
+    }
+    const entry = parsedHar.log.entries[0]
+    expect(entry.request.headers.find((h) => h.name === 'content-type')?.value).toBe('application/json')
+    expect(entry.request.queryString.find((q) => q.name === 'page')?.value).toBe('2')
+    expect(entry.request.postData.params.find((p) => p.name === 'grant_type')?.value).toBe('refresh_token')
+    expect(() => JSON.parse(entry.request.postData.text)).not.toThrow()
+    expect(() => JSON.parse(entry.response.content.text)).not.toThrow()
+
+    // Strict Pass-2 idempotency on the entire redacted HAR document
+    expect(scanText(output, allRules)).toEqual([])
+  })
+
+  it('enforces full-URI credential priority order over url-sensitive-query, trailing webhook queries, and S3 presigned URLs', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const slackWebhookWithQuery = `${['https://hooks.slack.com', 'services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/')}?api_key=demo_tok_1234567890`
+    const discordWebhookWithQuery =
+      'https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz?wait=true&token=tok_demo_998877'
+    const feishuWebhookWithQuery =
+      'https://open.feishu.cn/open-apis/bot/v2/hook/abc123def456?api_key=demo_tok_1234567890'
+    const wecomWebhookWithQuery =
+      'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=abc123def456&api_key=demo_tok_1234567890'
+    const dingtalkWebhookWithQuery = `${['https://oapi.dingtalk.com', 'robot', 'send?access_token=synthetic1234567890'].join('/')}&timestamp=1700000000&sign=sig_demo_998877`
+    const sentryDsnWithQuery =
+      'https://abcdef1234567890@o123456.ingest.sentry.io/9876543?api_key=demo_tok_1234567890'
+
+    const fullUriCases: Array<{ input: string; expectedRule: string; placeholderPrefix: string }> = [
+      { input: sentryDsnWithQuery, expectedRule: 'sentry-dsn', placeholderPrefix: '[REDACTED_SENTRY_DSN_' },
+      { input: slackWebhookWithQuery, expectedRule: 'slack-webhook', placeholderPrefix: '[REDACTED_SLACK_WEBHOOK_' },
+      { input: discordWebhookWithQuery, expectedRule: 'discord-webhook', placeholderPrefix: '[REDACTED_DISCORD_WEBHOOK_' },
+      { input: feishuWebhookWithQuery, expectedRule: 'feishu-lark-webhook', placeholderPrefix: '[REDACTED_FEISHU_LARK_WEBHOOK_' },
+      { input: wecomWebhookWithQuery, expectedRule: 'wecom-webhook', placeholderPrefix: '[REDACTED_WECOM_WEBHOOK_' },
+      { input: dingtalkWebhookWithQuery, expectedRule: 'dingtalk-webhook', placeholderPrefix: '[REDACTED_DINGTALK_WEBHOOK_' },
+      {
+        input: 'https://app.example.com/callback?api_key=demo_tok_1234567890',
+        expectedRule: 'webhook-url',
+        placeholderPrefix: '[REDACTED_WEBHOOK_URL_',
+      },
+      {
+        input: 'https://hooks.example.org/events?signature=sig_demo_99887766',
+        expectedRule: 'webhook-url',
+        placeholderPrefix: '[REDACTED_WEBHOOK_URL_',
+      },
+      {
+        input: 'https://app.example.com/callback?code=abc123&state=secret&token=tok_demo_99887766',
+        expectedRule: 'oauth-code-url',
+        placeholderPrefix: '[REDACTED_OAUTH_CALLBACK_URL_',
+      },
+    ]
+
+    for (const { input, expectedRule, placeholderPrefix } of fullUriCases) {
+      const pass1 = scanText(input, allRules)
+      expect(pass1.map((f) => ({ id: f.ruleId, risk: f.risk })), `expected ${expectedRule} on ${input}`).toEqual([
+        { id: expectedRule, risk: 'high' },
+      ])
+      const { output } = redactText(input, pass1)
+      expect(output.startsWith(placeholderPrefix), `expected ${output} to start with ${placeholderPrefix}`).toBe(true)
+      expect(output).not.toContain('demo_tok_1234567890')
+      expect(output).not.toContain('sig_demo_998877')
+      expect(scanText(output, allRules), `pass-2 failed for ${input} -> ${output}`).toEqual([])
+    }
+
+    // AWS S3 presigned URL: redacted fail-closed at high risk (bucket + key + signature all gone)
+    const presignedS3 = `https://private-bucket.s3.us-east-1.amazonaws.com/reports/q4.pdf?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=${awsAccessKeyIdExample}%2F20261209%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Signature=abcdef0123456789abcdef`
+    const presignedHighOnly = scanText(presignedS3, allRules, { filter: (c) => c.risk === 'high' })
+    expect(presignedHighOnly.map((f) => ({ id: f.ruleId, risk: f.risk }))).toEqual([
+      { id: 'url-sensitive-query', risk: 'high' },
+    ])
+    const presignedRedacted = redactText(presignedS3, presignedHighOnly)
+    expect(presignedRedacted.output).toBe('[REDACTED_S3_URL_1]')
+    expect(presignedRedacted.output).not.toContain('private-bucket')
+    expect(presignedRedacted.output).not.toContain('q4.pdf')
+    expect(presignedRedacted.output).not.toContain('abcdef0123456789abcdef')
+    expect(scanText(presignedRedacted.output, allRules)).toEqual([])
+
+    // Unsigned S3 URLs stay medium-risk via s3-url
+    for (const unsignedS3 of [
+      's3://private-bucket/logs/app.log',
+      'https://my-bucket.s3.amazonaws.com/report.pdf',
+    ]) {
+      expect(scanText(unsignedS3, allRules, { filter: (c) => c.risk === 'high' })).toEqual([])
+      const medFindings = scanText(unsignedS3, allRules)
+      expect(medFindings.map((f) => ({ id: f.ruleId, risk: f.risk }))).toEqual([{ id: 's3-url', risk: 'medium' }])
+      const { output } = redactText(unsignedS3, medFindings)
+      expect(output).toBe('[REDACTED_S3_URL_1]')
+      expect(scanText(output, allRules)).toEqual([])
+    }
+  })
+
+  it('redacts HTTP userinfo URLs at high risk, scopes url-with-query placeholder guards to rawQuery, and narrows around path secrets', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const openAiKey = ['sk', 'proj', 'd'.repeat(24)].join('-')
+    const rawJwt = [
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+      'eyJzdWIiOiJ1c2VyXzEyMzQifQ',
+      'PathJwtSignature99887766',
+    ].join('.')
+
+    // HTTP userinfo + inner OpenAI key in non-sensitive query -> url-sensitive-query (85 > 80) redacts both in Pass 1
+    const userinfoWithKey = `https://admin:MySecretPass123@example.com/search?q=${openAiKey}`
+    const userinfoWithKeyFindings = scanText(userinfoWithKey, allRules)
+    expect(userinfoWithKeyFindings.map((f) => ({ id: f.ruleId, risk: f.risk }))).toEqual([
+      { id: 'url-sensitive-query', risk: 'high' },
+    ])
+    const userinfoWithKeyRedacted = redactText(userinfoWithKey, userinfoWithKeyFindings)
+    expect(userinfoWithKeyRedacted.output).toBe(
+      'https://[REDACTED_URL_CREDENTIALS_1]@example.com/search?[REDACTED_QUERY_1]',
+    )
+    expect(userinfoWithKeyRedacted.output).not.toContain('MySecretPass123')
+    expect(userinfoWithKeyRedacted.output).not.toContain(openAiKey)
+    expect(scanText(userinfoWithKeyRedacted.output, allRules)).toEqual([])
+
+    // HTTP userinfo without query -> caught even under --min-risk high
+    const userinfoOnly = 'https://admin:MySecretPass123@api.example.com/items'
+    const userinfoHighOnly = scanText(userinfoOnly, allRules, { filter: (c) => c.risk === 'high' })
+    expect(userinfoHighOnly.map((f) => ({ id: f.ruleId, risk: f.risk }))).toEqual([
+      { id: 'url-sensitive-query', risk: 'high' },
+    ])
+    const userinfoOnlyRedacted = redactText(userinfoOnly, userinfoHighOnly)
+    expect(userinfoOnlyRedacted.output).toBe('https://[REDACTED_URL_CREDENTIALS_1]@api.example.com/items')
+    expect(scanText(userinfoOnlyRedacted.output, allRules)).toEqual([])
+
+    // Already-redacted userinfo does not suppress an unredacted query string
+    const redactedCredsRawQuery =
+      'https://[REDACTED_URL_CREDENTIALS_1]@api.example.com/items?secret_param=raw_val_123'
+    const redactedCredsFindings = scanText(redactedCredsRawQuery, allRules)
+    expect(redactedCredsFindings.map((f) => f.ruleId)).toEqual(['url-with-query'])
+    const redactedCredsOut = redactText(redactedCredsRawQuery, redactedCredsFindings).output
+    expect(redactedCredsOut).toBe('https://[REDACTED_URL_CREDENTIALS_1]@api.example.com/items?[REDACTED_QUERY_1]')
+    expect(redactedCredsOut).not.toContain('raw_val_123')
+    expect(scanText(redactedCredsOut, allRules)).toEqual([])
+
+    // Path-embedded JWT + query string -> JWT, domain, AND query string all redact on Pass 1
+    const pathJwtUrl = `https://api.example.com/users/${rawJwt}/profile?page=2&custom=raw_123`
+    const pathJwtFindings = scanText(pathJwtUrl, allRules)
+    expect(pathJwtFindings.map((f) => f.ruleId).sort()).toEqual(['domain', 'jwt', 'url-with-query'])
+    const pathJwtOut = redactText(pathJwtUrl, pathJwtFindings).output
+    expect(pathJwtOut).toBe('https://[REDACTED_DOMAIN_1]/users/[REDACTED_JWT_1]/profile?[REDACTED_QUERY_1]')
+    expect(pathJwtOut).not.toContain('PathJwtSignature99887766')
+    expect(pathJwtOut).not.toContain('raw_123')
+    expect(pathJwtOut).not.toContain('api.example.com')
+    expect(scanText(pathJwtOut, allRules)).toEqual([])
+  })
+
+  it('preserves valid outer and inner HAR JSON across all 116 built-in rule examples, escaped headers, and paired H1 assignment delimiters', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+
+    // 1. Automated invariant: wrapping EVERY built-in rule example inside HAR double-encoded postData.text
+    for (const rule of allRules) {
+      for (const sample of rule.examples ?? []) {
+        const wrapped = JSON.stringify({ text: JSON.stringify({ field: sample }) })
+        const pass1 = scanText(wrapped, allRules)
+        const { output } = redactText(wrapped, pass1)
+        let parsedOuter: { text: string } | undefined
+        expect(() => {
+          parsedOuter = JSON.parse(output) as { text: string }
+        }, `outer JSON broken for ${rule.id} example "${sample}" -> ${output}`).not.toThrow()
+        expect(() => {
+          JSON.parse(parsedOuter!.text)
+        }, `inner JSON broken for ${rule.id} example "${sample}" -> ${output}`).not.toThrow()
+        expect(
+          scanText(output, allRules),
+          `pass-2 failed on double-encoded ${rule.id} example "${sample}" -> ${output}`,
+        ).toEqual([])
+      }
+    }
+
+    // 2. Explicit escaped header, SSH key, and connection-string preservation inside double-encoded HAR JSON
+    const escapedHeaderCases = [
+      { raw: 'Authorization: Bearer abcdefghijklmnop.qrstuvwxyz.1234567890', secret: 'qrstuvwxyz.1234567890' },
+      { raw: 'Authorization: Basic dXNlcjpzZWNyZXRwYXNzd29yZA==', secret: 'dXNlcjpzZWNyZXRwYXNzd29yZA==' },
+      { raw: 'Cookie: session=abc123; token=secret456', secret: 'secret456' },
+      {
+        raw: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyValueForTestingOnly user@example.com',
+        secret: 'AAAAC3NzaC1lZDI1NTE5AAAAIFakePublicKeyValueForTestingOnly',
+      },
+      {
+        raw: 'DefaultEndpointsProtocol=https;AccountName=demo;AccountKey=abcdefghijklmnopqrstuvwxyz1234567890==;EndpointSuffix=core.windows.net',
+        secret: 'abcdefghijklmnopqrstuvwxyz1234567890==',
+      },
+      { raw: 'postgres://user:pass@db.local:5432/app', secret: 'user:pass' },
+      { raw: 'redis://:secret@127.0.0.1:6379/0', secret: ':secret@' },
+    ]
+    for (const { raw, secret } of escapedHeaderCases) {
+      const wrapped = JSON.stringify({ text: JSON.stringify({ field: raw }) })
+      const pass1 = scanText(wrapped, allRules)
+      expect(pass1.length, `expected finding for double-encoded "${raw}"`).toBeGreaterThan(0)
+      const { output } = redactText(wrapped, pass1)
+      expect(output).not.toContain(secret)
+      const outer = JSON.parse(output) as { text: string }
+      expect(() => JSON.parse(outer.text)).not.toThrow()
+      expect(scanText(output, allRules), `pass-2 failed for "${raw}" -> ${output}`).toEqual([])
+    }
+
+    // 3. H1 paired-delimiter & escape-safe capture counterexamples
+    const singleJsonEscapedQuote = '{"password":"SecretPassword123\\"TailSecret999"}'
+    const singleOut = redactText(singleJsonEscapedQuote, scanText(singleJsonEscapedQuote, allRules)).output
+    expect(singleOut).not.toContain('SecretPassword123')
+    expect(singleOut).not.toContain('TailSecret999')
+    expect(JSON.parse(singleOut)).toEqual({ password: '[REDACTED_SECRET_FIELD_1]' })
+    expect(scanText(singleOut, allRules)).toEqual([])
+
+    const doubleJsonH1Cases: Array<{ input: string; field: string; secrets: string[] }> = [
+      {
+        input: JSON.stringify({ text: JSON.stringify({ password: 'MySuperSecretPassword123!@#' }) }),
+        field: 'password',
+        secrets: ['MySuperSecretPassword123', '!@#'],
+      },
+      {
+        input: JSON.stringify({ text: JSON.stringify({ password: 'SecretPassword123"TailSecret999' }) }),
+        field: 'password',
+        secrets: ['SecretPassword123', 'TailSecret999'],
+      },
+      {
+        input: JSON.stringify({ text: JSON.stringify({ password: 'P@ssw0rd1234567890' }) }),
+        field: 'password',
+        secrets: ['P@ssw0rd1234567890'],
+      },
+      {
+        input: '{"text":"{\\"refresh_token\\":\\"abcdefgh12345678\\\\/ijklmnop98765432\\"}"}',
+        field: 'refresh_token',
+        secrets: ['abcdefgh12345678', 'ijklmnop98765432'],
+      },
+      {
+        input: JSON.stringify({ text: JSON.stringify({ password: 'SecretPassword123\\' }) }),
+        field: 'password',
+        secrets: ['SecretPassword123'],
+      },
+    ]
+    for (const { input, field, secrets } of doubleJsonH1Cases) {
+      const pass1 = scanText(input, allRules)
+      expect(pass1.length, `expected H1 match on ${input}`).toBeGreaterThan(0)
+      const { output } = redactText(input, pass1)
+      for (const secret of secrets) {
+        expect(output, `leaked "${secret}" in ${output}`).not.toContain(secret)
+      }
+      const outer = JSON.parse(output) as { text: string }
+      const inner = JSON.parse(outer.text) as Record<string, string>
+      expect(inner[field]).toMatch(/^\[REDACTED_[A-Z0-9_]+_\d+\]$/)
+      expect(scanText(output, allRules), `pass-2 failed on ${input} -> ${output}`).toEqual([])
+    }
+
+    // Pure whitespace quoted values must not falsely trigger H1 rules
+    expect(scanText('{"password":"                "}', allRules)).toEqual([])
+  })
+
+  it('stops URL query patterns before commas/semicolons in CSV rows and comma-delimited URL lists', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+
+    const csvRow = '101,alice@example.com,https://api.example.com/v1/export?api_key=demo_tok_1234567890,200,203.0.113.10'
+    const csvRedacted = redactText(csvRow, scanText(csvRow, allRules)).output
+    expect(csvRedacted).toBe('101,a***@example.com,https://api.example.com/v1/export?[REDACTED_QUERY_1],200,203.0.x.x')
+    expect(csvRedacted.split(',')).toHaveLength(5)
+    expect(scanText(csvRedacted, allRules)).toEqual([])
+
+    const commaUrls = 'https://a.example.com/cb?page=1,https://b.example.com/cb?api_key=short_key_12345'
+    const highOnly = scanText(commaUrls, allRules, { filter: (c) => c.risk === 'high' })
+    expect(highOnly.map((f) => ({ id: f.ruleId, value: f.value }))).toEqual([
+      { id: 'url-sensitive-query', value: 'https://b.example.com/cb?api_key=short_key_12345' },
+    ])
+    const bothRedacted = redactText(commaUrls, scanText(commaUrls, allRules)).output
+    expect(bothRedacted).toBe('https://a.example.com/cb?[REDACTED_QUERY_1],https://b.example.com/cb?[REDACTED_QUERY_1]')
+    expect(scanText(bothRedacted, allRules)).toEqual([])
+  })
+
+  it('enforces HAR priority >110 fail-closed containment, expanded signature/key names, duplicate-value guards, and linear memoized scanning', () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+    const slackUrl = ['https://hooks.slack.com', 'services', 'T00000000', 'B00000000', 'X'.repeat(24)].join('/')
+    const pemHeader = ['-----BEGIN', 'PRIVATE', 'KEY-----'].join(' ')
+    const pemFooter = ['-----END', 'PRIVATE', 'KEY-----'].join(' ')
+
+    // 1. HAR priority (>110) beats oauth-code-url (87), slack-webhook (88), authorization-header (90), and private-key-block (100)
+    const harContainmentCases = [
+      {
+        json: JSON.stringify({
+          name: 'x-custom-secret',
+          value: `prefix https://app.example.com/callback?code=abc123&state=secret suffix_secret_999`,
+        }),
+        expectedRule: 'har-sensitive-pair',
+      },
+      {
+        json: JSON.stringify({
+          name: 'x-webhook-secret',
+          value: `prefix ${slackUrl} suffix_secret_999`,
+        }),
+        expectedRule: 'har-sensitive-pair',
+      },
+      {
+        json: JSON.stringify({
+          name: 'authorization',
+          value: 'prefix Authorization: Bearer abcdefghijklmnop.qrstuvwxyz.1234567890 suffix_secret_999',
+        }),
+        expectedRule: 'har-sensitive-pair',
+      },
+      {
+        json: JSON.stringify({
+          name: 'private_key',
+          value: `prefix ${pemHeader}\nMIIEvQIBADANBgkqhkiG9w0BAQEF\n${pemFooter} suffix_secret_999`,
+        }),
+        expectedRule: 'har-sensitive-pair',
+      },
+      {
+        json: JSON.stringify({
+          name: '_acme_cookie',
+          value: `prefix ${pemHeader}\nMIIEvQIBADANBgkqhkiG9w0BAQEF\n${pemFooter} suffix_secret_999`,
+          httpOnly: true,
+        }),
+        expectedRule: 'har-cookie-object',
+      },
+    ]
+    for (const { json, expectedRule } of harContainmentCases) {
+      const pass1 = scanText(json, allRules)
+      expect(pass1.map((f) => f.ruleId), `expected ${expectedRule} to own full HAR value in ${json}`).toEqual([
+        expectedRule,
+      ])
+      const { output } = redactText(json, pass1)
+      expect(output).not.toContain('suffix_secret_999')
+      expect(() => JSON.parse(output)).not.toThrow()
+      expect(scanText(output, allRules)).toEqual([])
+    }
+
+    // 2. Expanded HAR sensitive names aligned with url-sensitive-query & webhook signatures
+    for (const sensitiveName of [
+      'X-Amz-Signature',
+      'access_key',
+      'access-key',
+      'accesskey',
+      'private_key',
+      'private-key',
+      'sig',
+      'signature',
+      'stripe-signature',
+      'x-hub-signature',
+      'x-hub-signature-256',
+      'x-slack-signature',
+      'x-webhook-signature',
+      'x-signature',
+    ]) {
+      const entry = JSON.stringify({ name: sensitiveName, value: 'raw_sig_or_key_val_9988' })
+      const pass1 = scanText(entry, allRules)
+      expect(pass1.map((f) => f.ruleId), `expected har-sensitive-pair for name "${sensitiveName}"`).toEqual([
+        'har-sensitive-pair',
+      ])
+      const { output } = redactText(entry, pass1)
+      expect(output).not.toContain('raw_sig_or_key_val_9988')
+      expect(scanText(output, allRules)).toEqual([])
+    }
+
+    // Benign lookalike names stay negative
+    for (const benignName of ['design', 'assign', 'signal', 'access-control-allow-origin', ':authority', 'author']) {
+      const entry = JSON.stringify({ name: benignName, value: 'benign_val_123' })
+      const harHits = scanText(entry, allRules).filter(
+        (f) => f.ruleId === 'har-sensitive-pair' || f.ruleId === 'har-cookie-object',
+      )
+      expect(harHits, `unexpected HAR hit on "${benignName}"`).toEqual([])
+    }
+
+    // 3. Duplicate "value" keys validate each matched value independently
+    for (const dupJson of [
+      '{"name":"authorization","value":"Bearer real_secret_123456","value":"[REDACTED_HAR_SECRET_1]"}',
+      '{"name":"authorization","value":"[REDACTED_HAR_SECRET_1]","value":"Bearer real_secret_123456"}',
+    ]) {
+      const pass1 = scanText(dupJson, allRules)
+      expect(pass1.map((f) => f.ruleId)).toEqual(['har-sensitive-pair'])
+      const { output } = redactText(dupJson, pass1)
+      expect(output).not.toContain('real_secret_123456')
+      expect(scanText(output, allRules)).toEqual([])
+    }
+
+    // 4. Memoized extractEnclosingFlatJsonObject scales linearly on 47.5 KB (6 x ~7.9 KB) repeated "value":"x" flat objects
+    const repeatedProps = Array.from({ length: 650 }, () => '"value":"x"').join(',')
+    const singleLargeObj = `{"name":"content-type",${repeatedProps}}`
+    const largeFlatArray = `[${Array.from({ length: 6 }, () => singleLargeObj).join(',')}]`
+    expect(largeFlatArray.length).toBeGreaterThan(45_000)
+
+    const startedAt = performance.now()
+    const perfFindings = scanText(largeFlatArray, allRules)
+    const elapsedMs = performance.now() - startedAt
+    expect(perfFindings).toEqual([])
+    expect(elapsedMs).toBeLessThan(100)
+  })
+
+  it('avoids prose false positives in quoted secret keys, keeps partial-redacted fields & partial-mask URL queries pass-2 idempotent, and releases flat-JSON cache on microtask', async () => {
+    const allRules = rulePacks.flatMap((pack) => pack.rules)
+
+    // 1. Ordinary multi-word JSON prose / error messages under generic keys must not trigger secret rules
+    const proseJson = JSON.stringify({
+      pass: 'all 42 unit tests passed cleanly',
+      token: 'Unexpected token < in JSON at position 0',
+      password: 'Password must contain at least 12 characters',
+      secret: 'line1\nline2_secret_message',
+    })
+    expect(scanText(proseJson, allRules, { filter: (c) => c.risk === 'high' })).toEqual([])
+    expect(scanText(proseJson, allRules)).toEqual([])
+
+    // 2. Quoted fields containing higher-priority inner matches remain pass-2 idempotent
+    const syntheticOpenAi = ['sk', 'proj', 'z'.repeat(24)].join('-')
+    for (const input of [
+      JSON.stringify({ token: 'https://api.example.com/v1?api_key=demo_tok_1234567890' }),
+      JSON.stringify({ api_key: `prod/${syntheticOpenAi}` }),
+      JSON.stringify({ secret: 'GET /api/login?token=demo_tok_1234567890 HTTP/1.1' }),
+    ]) {
+      const pass1 = scanText(input, allRules)
+      expect(pass1.length).toBeGreaterThan(0)
+      const { output } = redactText(input, pass1)
+      expect(output).not.toContain('demo_tok_1234567890')
+      expect(output).not.toContain(syntheticOpenAi)
+      expect(scanText(output, allRules), `pass-2 failed for ${input} -> ${output}`).toEqual([])
+    }
+
+    // 3. Regional partial-mask rules inside multi-param URL queries remain pass-2 idempotent
+    const phoneUrl = 'https://example.com/lookup?phone=13812345678&page=2'
+    const phonePass1 = scanText(phoneUrl, allRules)
+    const phoneRedacted = redactText(phoneUrl, phonePass1)
+    expect(phoneRedacted.output).toBe('https://example.com/lookup?[REDACTED_QUERY_1]')
+    expect(scanText(phoneRedacted.output, allRules)).toEqual([])
+
+    const idCardUrl = 'https://example.com/lookup?idcard=110101199003074514&page=2'
+    const idCardPass1 = scanText(idCardUrl, allRules)
+    const idCardRedacted = redactText(idCardUrl, idCardPass1)
+    expect(idCardRedacted.output).not.toContain('110101199003074514')
+    expect(scanText(idCardRedacted.output, allRules)).toEqual([])
+
+    // 4. Microtask cache reset preserves correctness across consecutive scans
+    const harA = '{"name":"x-api-key","value":"microtask_secret_a_1234"}'
+    expect(scanText(harA, allRules).map((f) => f.ruleId)).toEqual(['har-sensitive-pair'])
+    await Promise.resolve()
+    expect(scanText(harA, allRules).map((f) => f.ruleId)).toEqual(['har-sensitive-pair'])
+  })
 })

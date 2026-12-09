@@ -45,7 +45,7 @@ export const zhRulePackLabels: Record<string, { name: string; description: strin
   },
   web: {
     name: 'Web',
-    description: 'Web 请求、会话、OAuth 和前端配置值。',
+    description: 'Web 请求、HAR 1.2 抓包头/Cookie/参数、会话、OAuth 和前端配置值。',
   },
   webhook: {
     name: 'Webhook',

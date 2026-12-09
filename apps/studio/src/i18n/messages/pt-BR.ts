@@ -45,7 +45,7 @@ export const ptBRMessages = {
 
     'log.eyebrow': 'Sanitizador de logs',
     'log.title': 'Escaneie logs e redija secrets antes de publicar.',
-    'log.description': 'Cole logs, stack traces, JSON, YAML, ENV, TOML ou arquivos de configuração. Revise os achados e exporte texto seguro.',
+    'log.description': 'Cole logs, stack traces, HAR, JSON, YAML, ENV, TOML ou arquivos de configuração. Revise os achados e exporte texto seguro.',
     'log.placeholder': 'Cole aqui logs, arquivos .env, saídas de API ou stack traces. Nada é salvo ou enviado.',
     'log.scan': 'Escanear',
     'log.redact': 'Redigir',
