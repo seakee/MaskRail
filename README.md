@@ -22,7 +22,7 @@ Sanitize logs, configs, HAR traces, screenshots, and PDFs locally in memory — 
 
 <br />
 
-[Live App (9 Languages)](https://www.maskrail.com) &nbsp;·&nbsp; [Documentation](https://doc.maskrail.com/) &nbsp;·&nbsp; [116 Rules](https://www.maskrail.com/rules/) &nbsp;·&nbsp; [Compare](https://www.maskrail.com/compare/) &nbsp;·&nbsp; [30s Privacy Proof](https://www.maskrail.com/trust/) &nbsp;·&nbsp; [简体中文](README.zh-CN.md)
+[Live App (9 Languages)](https://www.maskrail.com) · [Documentation](https://doc.maskrail.com/) · [116 Rules](https://www.maskrail.com/rules/) · [Compare](https://www.maskrail.com/compare/) · [30s Privacy Proof](https://www.maskrail.com/trust/) · [简体中文](README.zh-CN.md)
 
 </div>
 

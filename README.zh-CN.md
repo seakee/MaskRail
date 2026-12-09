@@ -22,7 +22,7 @@
 
 <br />
 
-[在线使用（9 语种）](https://www.maskrail.com/zh-cn/) &nbsp;·&nbsp; [使用文档](https://doc.maskrail.com/zh-CN/) &nbsp;·&nbsp; [116 条规则目录](https://www.maskrail.com/zh-cn/rules/) &nbsp;·&nbsp; [工具对比](https://www.maskrail.com/zh-cn/compare/) &nbsp;·&nbsp; [30 秒隐私验真](https://www.maskrail.com/zh-cn/trust/) &nbsp;·&nbsp; [English](README.md)
+[在线使用（9 语种）](https://www.maskrail.com/zh-cn/) · [使用文档](https://doc.maskrail.com/zh-CN/) · [116 条规则目录](https://www.maskrail.com/zh-cn/rules/) · [工具对比](https://www.maskrail.com/zh-cn/compare/) · [30 秒隐私验真](https://www.maskrail.com/zh-cn/trust/) · [English](README.md)
 
 </div>
 
