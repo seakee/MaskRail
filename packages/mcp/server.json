@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.seakee/maskrail",
+  "title": "MaskRail",
+  "description": "Local-first stdio MCP server to scan and redact logs, configs, and PII without leaking secrets.",
+  "version": "0.5.2",
+  "websiteUrl": "https://www.maskrail.com",
+  "icons": [
+    {
+      "src": "https://www.maskrail.com/icon-192.png",
+      "mimeType": "image/png",
+      "sizes": ["192x192"]
+    }
+  ],
+  "repository": {
+    "url": "https://github.com/seakee/MaskRail",
+    "source": "github",
+    "id": "1262723957",
+    "subfolder": "packages/mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@maskrail/mcp",
+      "version": "0.5.2",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MASKRAIL_ALLOWED_ROOTS",
+          "description": "Optional path-delimited directory allowlist restricting local file access.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false,
+          "placeholder": "/path/to/workspace"
+        }
+      ]
+    }
+  ]
+}

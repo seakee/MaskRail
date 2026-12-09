@@ -43,6 +43,7 @@ Add MaskRail to your MCP client configuration (Claude Code, Cursor, Codex, Winds
 
 - Online web app (Text, Image & PDF): [www.maskrail.com](https://www.maskrail.com)
 - Documentation: [doc.maskrail.com/en/tools/mcp/](https://doc.maskrail.com/en/tools/mcp/)
+- Official MCP Registry ID: `io.github.seakee/maskrail` (manifest: [`server.json`](https://github.com/seakee/MaskRail/blob/main/packages/mcp/server.json))
 - Agent Skill: [github.com/seakee/MaskRail/tree/main/skills/maskrail-local-redaction](https://github.com/seakee/MaskRail/tree/main/skills/maskrail-local-redaction)
 
 ## License

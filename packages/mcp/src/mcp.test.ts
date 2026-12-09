@@ -119,7 +119,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const byId = new Map(responses.map((r) => [r.id, r]))
     expect(byId.get(1)?.result).toMatchObject({
       protocolVersion: '2024-11-05',
-      serverInfo: { name: 'maskrail-mcp', version: '0.5.1' },
+      serverInfo: { name: 'maskrail-mcp', version: '0.5.2' },
     })
     expect(byId.get(2)?.result).toEqual({})
 
@@ -542,5 +542,73 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const unknownPack = readToolResult(byId.get(7))
     expect(unknownPack.isError).toBe(true)
     expect(unknownPack.content[0].text).toContain('Unknown rule pack')
+  })
+
+  it('keeps Official MCP Registry server.json, package.json mcpName, glama.json, and Dockerfile aligned', async () => {
+    const pkgPath = resolve(__dirname, '../package.json')
+    const serverJsonPath = resolve(__dirname, '../server.json')
+    const glamaJsonPath = resolve(__dirname, '../../../glama.json')
+    const dockerfilePath = resolve(__dirname, '../../../Dockerfile')
+
+    const pkg = JSON.parse(await readFile(pkgPath, 'utf8')) as {
+      name: string
+      mcpName?: string
+      version: string
+      files?: string[]
+    }
+    const serverJson = JSON.parse(await readFile(serverJsonPath, 'utf8')) as {
+      $schema: string
+      name: string
+      title?: string
+      description: string
+      version: string
+      websiteUrl?: string
+      icons?: Array<{ src: string; mimeType?: string; sizes?: string[] }>
+      repository?: { url: string; source: string; id?: string; subfolder?: string }
+      packages?: Array<{
+        registryType: string
+        identifier: string
+        version: string
+        transport: { type: string }
+        environmentVariables?: Array<{ name: string; isRequired?: boolean; isSecret?: boolean }>
+      }>
+    }
+    const glamaJson = JSON.parse(await readFile(glamaJsonPath, 'utf8')) as {
+      $schema: string
+      maintainers: string[]
+    }
+    const dockerfile = await readFile(dockerfilePath, 'utf8')
+
+    expect(pkg.name).toBe('@maskrail/mcp')
+    expect(pkg.mcpName).toBe('io.github.seakee/maskrail')
+    expect(pkg.files).toContain('server.json')
+
+    expect(serverJson.$schema).toBe('https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json')
+    expect(serverJson.name).toBe(pkg.mcpName)
+    expect(serverJson.version).toBe(pkg.version)
+    expect(serverJson.description.length).toBeGreaterThan(0)
+    expect(serverJson.description.length).toBeLessThanOrEqual(100)
+    expect(serverJson.websiteUrl).toBe('https://www.maskrail.com')
+    expect(serverJson.repository).toMatchObject({
+      url: 'https://github.com/seakee/MaskRail',
+      source: 'github',
+      subfolder: 'packages/mcp',
+    })
+    expect(serverJson.packages).toHaveLength(1)
+    expect(serverJson.packages?.[0]).toMatchObject({
+      registryType: 'npm',
+      identifier: '@maskrail/mcp',
+      version: pkg.version,
+      transport: { type: 'stdio' },
+    })
+    expect(serverJson.packages?.[0].environmentVariables?.some((env) => env.name === 'MASKRAIL_ALLOWED_ROOTS')).toBe(
+      true,
+    )
+
+    expect(glamaJson.$schema).toBe('https://glama.ai/mcp/schemas/server.json')
+    expect(glamaJson.maintainers).toContain('seakee')
+
+    expect(dockerfile).toContain('USER node')
+    expect(dockerfile).toContain('ENTRYPOINT ["node", "src/index.js"]')
   })
 })
