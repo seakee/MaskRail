@@ -1,9 +1,9 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/logo-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/readme/logo.svg">
-  <img src="assets/readme/logo.svg" alt="MaskRail" width="256">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/maskrail-logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/maskrail-logo.svg">
+  <img src="assets/readme/maskrail-logo.svg" alt="MaskRail" width="420">
 </picture>
 
 <br />
