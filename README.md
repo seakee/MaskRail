@@ -3,23 +3,22 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/logo-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/readme/logo.svg">
-  <img src="assets/readme/logo.svg" alt="MaskRail" width="380">
+  <img src="assets/readme/logo.svg" alt="MaskRail" width="256">
 </picture>
 
 <br />
 
 **Local-first text, image, and PDF redaction for developers, DevOps, and AI workflows.**<br />
-Sanitize logs, `.env`, HAR traces, screenshots, and PDFs in memory — zero uploads, zero accounts, one shared 116-rule engine across Web, CLI, MCP, and SDKs.
+Sanitize logs, configs, HAR traces, screenshots, and PDFs locally in memory — zero uploads, zero accounts, one shared 116-rule engine across Web, CLI, MCP, and SDKs.
 
 <br />
 
 [![MaskRail MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/seakee/MaskRail/badges/score.svg)](https://glama.ai/mcp/servers/seakee/MaskRail)
-[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.seakee%2Fmaskrail-0D9488?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=maskrail)
-[![@maskrail/cli](https://img.shields.io/npm/v/@maskrail/cli?style=flat-square&label=%40maskrail%2Fcli&color=0D9488)](https://www.npmjs.com/package/@maskrail/cli)
-[![@maskrail/mcp](https://img.shields.io/npm/v/@maskrail/mcp?style=flat-square&label=%40maskrail%2Fmcp&color=0D9488)](https://www.npmjs.com/package/@maskrail/mcp)
-[![CI](https://img.shields.io/github/actions/workflow/status/seakee/MaskRail/pages.yml?branch=main&style=flat-square&label=CI)](https://github.com/seakee/MaskRail/actions/workflows/pages.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)](LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/seakee/MaskRail?style=flat-square&color=f59e0b)](https://github.com/seakee/MaskRail)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.seakee%2Fmaskrail-0D9488?style=flat&labelColor=1B2326&logo=modelcontextprotocol&logoColor=2DD4BF)](https://registry.modelcontextprotocol.io/v0.1/servers?search=maskrail)
+[![@maskrail/cli](https://img.shields.io/npm/v/@maskrail/cli?style=flat&label=CLI&labelColor=1B2326&color=0F766E&logo=npm&logoColor=CBD5E1)](https://www.npmjs.com/package/@maskrail/cli)
+[![@maskrail/mcp](https://img.shields.io/npm/v/@maskrail/mcp?style=flat&label=MCP&labelColor=1B2326&color=0F766E&logo=npm&logoColor=CBD5E1)](https://www.npmjs.com/package/@maskrail/mcp)
+[![CI](https://img.shields.io/github/actions/workflow/status/seakee/MaskRail/pages.yml?branch=main&style=flat&label=CI&labelColor=1B2326&logo=githubactions&logoColor=CBD5E1)](https://github.com/seakee/MaskRail/actions/workflows/pages.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-334155?style=flat&labelColor=1B2326)](LICENSE)
 
 <br />
 
@@ -201,9 +200,22 @@ docker run --rm -i --network=none --read-only \
 
 Building local-first developer infrastructure and AI workflow tools:
 
-| Project | Description | Links |
-| --- | --- | --- |
-| **[CPAMP (`cpamp-hq/cpamp`)](https://github.com/cpamp-hq/cpamp)** | Self-hosted management & observability dashboard for CLIProxyAPI (CPA) — live request monitoring, usage & cost analytics, quota orchestration, and credential automation (MIT). Pair **CPAMP** for AI gateway observability with **MaskRail** to locally redact logs, configs, and screenshots before sharing issues or prompting AI. | [GitHub](https://github.com/cpamp-hq/cpamp) · [Website](https://cpamp.seakee.dev/) · [Docs](https://cpamp-docs.seakee.dev/) |
+<table>
+  <tr>
+    <td width="204" align="center" valign="middle">
+      <a href="https://github.com/cpamp-hq/cpamp">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cpamp-hq/cpamp/main/logo-white.svg">
+          <img src="https://raw.githubusercontent.com/cpamp-hq/cpamp/main/logo.svg" alt="CPAMP" width="164">
+        </picture>
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://github.com/cpamp-hq/cpamp">CPAMP</a></strong> · <code>MIT</code> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · <a href="https://cpamp.seakee.dev/">Website</a> · <a href="https://cpamp-docs.seakee.dev/">Docs</a></p>
+      <p>Self-hosted management &amp; observability dashboard for CLIProxyAPI (CPA) — live request monitoring, usage &amp; cost analytics, quota orchestration, and credential automation. Pair <strong>CPAMP</strong> with <strong>MaskRail</strong> to locally redact logs, configs, and screenshots before sharing issues or prompting AI.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 

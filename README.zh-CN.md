@@ -3,23 +3,22 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/logo-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="assets/readme/logo.svg">
-  <img src="assets/readme/logo.svg" alt="MaskRail" width="380">
+  <img src="assets/readme/logo.svg" alt="MaskRail" width="256">
 </picture>
 
 <br />
 
 **面向开发者、运维与 AI 协作场景的纯本地文本、截图与 PDF 脱敏工具箱**<br />
-日志、`.env`、HAR 抓包、截图与 PDF 全程在本地内存处理——零数据上传、无需账号，Web / CLI / MCP / SDK 共享同一套 116 条确定性规则引擎。
+日志、配置、HAR 抓包、截图与 PDF 全程在本地内存处理——零数据上传、无需账号，Web / CLI / MCP / SDK 共享同一套 116 条确定性规则引擎。
 
 <br />
 
 [![MaskRail MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/seakee/MaskRail/badges/score.svg)](https://glama.ai/mcp/servers/seakee/MaskRail)
-[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.seakee%2Fmaskrail-0D9488?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=maskrail)
-[![@maskrail/cli](https://img.shields.io/npm/v/@maskrail/cli?style=flat-square&label=%40maskrail%2Fcli&color=0D9488)](https://www.npmjs.com/package/@maskrail/cli)
-[![@maskrail/mcp](https://img.shields.io/npm/v/@maskrail/mcp?style=flat-square&label=%40maskrail%2Fmcp&color=0D9488)](https://www.npmjs.com/package/@maskrail/mcp)
-[![CI](https://img.shields.io/github/actions/workflow/status/seakee/MaskRail/pages.yml?branch=main&style=flat-square&label=CI)](https://github.com/seakee/MaskRail/actions/workflows/pages.yml)
-[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)](LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/seakee/MaskRail?style=flat-square&color=f59e0b)](https://github.com/seakee/MaskRail)
+[![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.seakee%2Fmaskrail-0D9488?style=flat&labelColor=1B2326&logo=modelcontextprotocol&logoColor=2DD4BF)](https://registry.modelcontextprotocol.io/v0.1/servers?search=maskrail)
+[![@maskrail/cli](https://img.shields.io/npm/v/@maskrail/cli?style=flat&label=CLI&labelColor=1B2326&color=0F766E&logo=npm&logoColor=CBD5E1)](https://www.npmjs.com/package/@maskrail/cli)
+[![@maskrail/mcp](https://img.shields.io/npm/v/@maskrail/mcp?style=flat&label=MCP&labelColor=1B2326&color=0F766E&logo=npm&logoColor=CBD5E1)](https://www.npmjs.com/package/@maskrail/mcp)
+[![CI](https://img.shields.io/github/actions/workflow/status/seakee/MaskRail/pages.yml?branch=main&style=flat&label=CI&labelColor=1B2326&logo=githubactions&logoColor=CBD5E1)](https://github.com/seakee/MaskRail/actions/workflows/pages.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-334155?style=flat&labelColor=1B2326)](LICENSE)
 
 <br />
 
@@ -201,9 +200,22 @@ docker run --rm -i --network=none --read-only \
 
 持续打磨面向开发者与 AI 工作流的本地优先基础设施工具：
 
-| 项目 | 简介 | 链接 |
-| --- | --- | --- |
-| **[CPAMP (`cpamp-hq/cpamp`)](https://github.com/cpamp-hq/cpamp)** | 自托管 CLIProxyAPI（CPA）管理与可观测性仪表盘，提供实时请求监控、用量与成本分析、配额调度与凭证自动化（MIT）。**CPAMP** 负责管理与排查 AI 网关，**MaskRail** 负责在把报错日志、配置或截图发给 AI 或社区求助前完成纯本地零上传脱敏。 | [GitHub](https://github.com/cpamp-hq/cpamp) · [官网](https://cpamp.seakee.dev/) · [文档](https://cpamp-docs.seakee.dev/) |
+<table>
+  <tr>
+    <td width="204" align="center" valign="middle">
+      <a href="https://github.com/cpamp-hq/cpamp">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/cpamp-hq/cpamp/main/logo-white.svg">
+          <img src="https://raw.githubusercontent.com/cpamp-hq/cpamp/main/logo.svg" alt="CPAMP" width="164">
+        </picture>
+      </a>
+    </td>
+    <td valign="middle">
+      <p><strong><a href="https://github.com/cpamp-hq/cpamp">CPAMP</a></strong> · <code>MIT</code> · <a href="https://github.com/cpamp-hq/cpamp">GitHub</a> · <a href="https://cpamp.seakee.dev/">官网</a> · <a href="https://cpamp-docs.seakee.dev/">文档</a></p>
+      <p>自托管 CLIProxyAPI（CPA）管理与可观测性仪表盘，提供实时请求监控、用量与成本分析、配额调度与凭证自动化。<strong>CPAMP</strong> 负责管理与排查 AI 网关，<strong>MaskRail</strong> 负责在把报错日志、配置或截图发给 AI 或社区求助前完成纯本地零上传脱敏。</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
