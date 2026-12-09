@@ -222,4 +222,4 @@ docker run --rm -i --network=none --read-only \
 ## 安全、隐私与协议
 
 - **安全、隐私与贡献**：请勿在公开 Issue 中粘贴未脱敏的生产密钥。详见 [隐私说明](PRIVACY.zh-CN.md)、[安全政策](SECURITY.zh-CN.md)、[贡献指南](CONTRIBUTING.zh-CN.md) 与 [商标说明](TRADEMARK.zh-CN.md)。
-- **开源协议**：[GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE)。商业授权咨询请联系 `seakee@maskrail.com`。
+- **开源协议**：[GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE)。

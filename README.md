@@ -222,4 +222,4 @@ Building local-first developer infrastructure and AI workflow tools:
 ## Security, Privacy & License
 
 - **Security, Privacy & Contributing**: Never paste unredacted production secrets into public issues. See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [TRADEMARK.md](TRADEMARK.md).
-- **License**: [GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE). For commercial licensing inquiries, contact `seakee@maskrail.com`.
+- **License**: [GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE).
