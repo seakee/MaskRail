@@ -242,7 +242,7 @@ const tools = [
     name: 'scan_file',
     title: 'Scan Local File',
     description:
-      'Scan a local UTF-8 text file for sensitive values. Raw file contents and matched values are never returned.',
+      'Scan a single local UTF-8 text file for secrets, credentials, and regional PII without modifying disk. Use this before redact_file to inspect risk findings without writing output; use scan_directory for directory trees and list_rule_packs to discover valid rulePackIds. Returns only JSON summary metadata (inputPath, findingCount, risks, rule hit counts, allowlistedCount, config metadata)—never raw file contents or matched secret values. Fails if inputPath escapes MASKRAIL_ALLOWED_ROOTS, is a symlink/binary/invalid UTF-8, or exceeds maxBytes (default 10 MiB, max 50 MiB); rulePackIds overrides locale/regions and configPath is never auto-discovered.',
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -263,7 +263,7 @@ const tools = [
     name: 'redact_file',
     title: 'Redact Local File',
     description:
-      'Redact a local UTF-8 text file into a separate sanitized output file. Only summary metadata and outputPath are returned.',
+      'Redact secrets, credentials, and regional PII in a single local UTF-8 text file and write a sanitized copy to a separate outputPath without modifying inputPath. Use scan_file for read-only inspection, redact_directory for directory trees, or list_rule_packs to discover valid rulePackIds. Returns only JSON summary metadata (inputPath, outputPath, findingCount, appliedFindingCount, risks, rule hit counts, config metadata)—never raw secret values. Fails if outputPath already exists unless overwrite is true, if paths escape MASKRAIL_ALLOWED_ROOTS, or if inputPath is a symlink, binary, invalid UTF-8, or exceeds maxBytes (default 10 MiB, max 50 MiB); rulePackIds overrides locale/regions and configPath is never auto-discovered.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -289,7 +289,7 @@ const tools = [
     name: 'scan_directory',
     title: 'Scan Local Directory',
     description:
-      'Recursively scan local UTF-8 text files inside a directory by path. Skips symlinks, .git, node_modules, binary, invalid UTF-8, and oversized files. Raw file contents and matched values are never returned.',
+      'Recursively scan local UTF-8 text files under inputDir for secrets, credentials, and regional PII without writing to disk. Use this before redact_directory to preview directory findings, use scan_file for a single file, and call list_rule_packs to discover valid rulePackIds. Skips symlinks, .git, node_modules, binary, invalid UTF-8, and files exceeding maxBytes (default 10 MiB, max 50 MiB), returning only JSON counts (scannedFiles, filesWithFindings, skipped counts, findingCount, risks, rule hit counts, per-file summaries)—never raw contents or secret values. Fails if inputDir or explicit configPath escapes MASKRAIL_ALLOWED_ROOTS; glob filters relative POSIX paths and rulePackIds overrides locale/regions.',
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -314,7 +314,7 @@ const tools = [
     name: 'redact_directory',
     title: 'Redact Local Directory',
     description:
-      'Recursively redact local UTF-8 text files from inputDir into a separate outputDir. Skips symlinks, .git, node_modules, outputDir itself, binary, invalid UTF-8, and oversized files. Only summary metadata and output paths are returned.',
+      'Recursively redact secrets, credentials, and regional PII across UTF-8 text files from inputDir into a separate outputDir without modifying source files. Use scan_directory for read-only preview, redact_file for a single file, or list_rule_packs to discover valid rulePackIds. Skips symlinks, .git, node_modules, outputDir itself, binary, invalid UTF-8, and files exceeding maxBytes (default 10 MiB, max 50 MiB), returning only JSON summary metadata (scannedFiles, writtenFiles, skipped counts, findingCount, appliedFindingCount, risks, rule hit counts, output paths)—never raw secret values. Fails on existing destination files unless overwrite is true or if paths/explicit configPath escape MASKRAIL_ALLOWED_ROOTS; glob filters relative POSIX paths and rulePackIds overrides locale/regions.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -344,7 +344,7 @@ const tools = [
     name: 'list_rule_packs',
     title: 'List Rule Packs',
     description:
-      'List built-in MaskRail rule packs including scope (global/regional), regions, and locales without accessing any user files.',
+      'List all built-in MaskRail rule packs (global security and regional PII) with pack IDs, scope, regions, locales, and rule counts without accessing any user files. Call this before scan_file, redact_file, scan_directory, or redact_directory when you need exact rulePackIds or supported region codes instead of guessing.',
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,

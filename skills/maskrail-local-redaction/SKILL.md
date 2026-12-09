@@ -1,6 +1,6 @@
 ---
 name: maskrail-local-redaction
-description: Use whenever handling sensitive logs, stack traces, .env configs, request dumps, screenshots, or PDFs that must be redacted before sharing with an AI model, issue tracker, or teammate. Routes raw files through local MaskRail MCP or CLI file-path tools instead of pasting raw secrets into chat.
+description: Use whenever handling sensitive logs, stack traces, .env configs, request dumps, screenshots, or PDFs that must be redacted before sharing with an AI model, issue tracker, or teammate. Routes raw files through local MaskRail MCP file-path tools (or user-run local redaction) instead of pasting raw secrets into chat.
 ---
 
 # MaskRail Local Redaction
@@ -11,40 +11,35 @@ Keep raw secrets, credentials, tokens, emails, IPs, and private local paths out 
 
 - Never ask the user to paste raw logs, `.env` files, cookies, tokens, or stack traces into chat.
 - Never read a raw sensitive file directly into model context before redacting it.
-- Prefer local file-path redaction tools (`redact_file` / `scan_file` via `@maskrail/mcp`, or `npx -y @maskrail/cli`) so raw values stay strictly on disk.
+- Prefer local file-path MCP tools (`scan_file`, `redact_file`, `scan_directory`, `redact_directory`, `list_rule_packs` via `@maskrail/mcp`) so raw values stay strictly on disk and never enter model context.
 - Only inspect the sanitized output file (`*.sanitized.*`) after redaction completes.
-- CLI JSON summaries and MCP tool outputs are safe to share with the user because they report file paths, counts, risk totals, and rule names—never raw matched values.
+- MCP tool results and local CLI summary JSON are safe to share because they report file paths, counts, risk totals, and rule IDs—never raw matched values.
+- Never run remote package downloaders or ad-hoc network execution commands on the user's behalf when MCP is unavailable.
 
 ## Text Files (Logs, `.env`, JSON, YAML, Request Dumps)
 
-### 1. Prefer MaskRail MCP when available
+### 1. Use the Connected MaskRail MCP Server (Preferred)
 
-If the `maskrail` MCP server is connected (`@maskrail/mcp`):
+When the `maskrail` MCP server (`@maskrail/mcp`) is connected:
 
-1. Ask for or locate the local input file path (do not open or print its raw contents).
-2. Choose a sibling output path such as `<name>.sanitized.log` (never overwrite the original file).
-3. Call `redact_file` with `{ "inputPath": "<input>", "outputPath": "<output>" }` (optionally pass `rulePackIds` from `list_rule_packs` or `overwrite: true` only when replacing an existing sanitized output is intentional).
-4. Report the finding counts, rule breakdown, and sanitized output path to the user.
-5. Read only `<output>` if further debugging or issue drafting is needed.
+1. Ask for or locate the local input file or directory path (do not open or print raw contents).
+2. Optionally call `list_rule_packs` to confirm exact `rulePackIds` or region codes, or call `scan_file` / `scan_directory` first for a read-only risk preview.
+3. Choose a separate sibling output path such as `<name>.sanitized.log` (never overwrite the original file).
+4. Call `redact_file` with `{ "inputPath": "<input>", "outputPath": "<output>" }` (or `redact_directory` for trees; pass `overwrite: true` only when replacing an existing sanitized output is intentional).
+5. Report finding counts, risk totals, matched rule IDs, and the sanitized output path to the user.
+6. Read only `<output>` if further debugging or issue drafting is needed.
 
-If `redact_file` or `scan_file` returns `isError: true` with `outside MASKRAIL_ALLOWED_ROOTS`, inform the user which directory boundary blocked access instead of reading the raw file directly.
+If a tool returns `isError: true` because a path is outside `MASKRAIL_ALLOWED_ROOTS`, inform the user which directory boundary blocked access instead of reading the raw file directly.
 
-### 2. Fallback to MaskRail CLI (Zero-Install via `npx`)
+### 2. When MaskRail MCP Is Not Connected (User-Run Local Redaction)
 
-When MCP is not configured, run the local CLI via shell without printing raw file contents:
+Do **not** download or execute remote packages automatically and do **not** read raw sensitive files into chat. Instead, ask the user to redact locally first using one of two zero-upload options they control:
 
-```bash
-# Scan only (summary JSON, no raw values)
-npx -y @maskrail/cli scan --in ./server.log
-
-# Redact to a separate local file
-npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
-
-# Optional: restrict allowed roots or choose specific rule packs
-npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log --packs general,ai-api,github --roots "$PWD"
-```
-
-If `maskrail` is installed globally (`npm i -g @maskrail/cli`), invoke `maskrail` directly in place of `npx -y @maskrail/cli`.
+- **Local Web Studio (Zero Upload)**: Ask the user to redact the text in their own browser at `https://www.maskrail.com` (or their self-hosted MaskRail Studio instance) and paste only the redacted output.
+- **Pre-installed Local CLI**: If the user has already reviewed and installed `@maskrail/cli` locally (`maskrail` binary on `PATH`), suggest they run it themselves and share only the resulting sanitized file:
+  - Scan only: `maskrail scan --in ./server.log`
+  - Redact to sibling file: `maskrail redact --in ./server.log --out ./server.sanitized.log`
+  - Restrict roots / rule packs: `maskrail redact --in ./server.log --out ./server.sanitized.log --packs general,ai-api,github --roots "$PWD"`
 
 ## Screenshots & PDF Documents
 

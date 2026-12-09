@@ -1,7 +1,7 @@
 {
   "name": "@maskrail/mcp",
   "mcpName": "io.github.seakee/maskrail",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Local-first stdio MCP server for scanning and redacting local UTF-8 files by path without sending raw secrets into model context.",
   "license": "AGPL-3.0-only",
   "type": "module",

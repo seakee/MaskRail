@@ -119,7 +119,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     const byId = new Map(responses.map((r) => [r.id, r]))
     expect(byId.get(1)?.result).toMatchObject({
       protocolVersion: '2024-11-05',
-      serverInfo: { name: 'maskrail-mcp', version: '0.5.2' },
+      serverInfo: { name: 'maskrail-mcp', version: '0.5.3' },
     })
     expect(byId.get(2)?.result).toEqual({})
 
@@ -129,6 +129,7 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     }
     const tools = listResult.tools as Array<{
       name: string
+      description?: string
       annotations?: Record<string, boolean>
       inputSchema?: { properties?: Record<string, unknown> }
     }>
@@ -144,6 +145,13 @@ describe('@maskrail/mcp stdio JSON-RPC integration', () => {
     expect(tools[2].annotations?.readOnlyHint).toBe(true)
     expect(tools[3].annotations?.readOnlyHint).toBe(false)
     expect(tools[4].annotations?.openWorldHint).toBe(false)
+    for (const tool of tools) {
+      expect(tool.description?.length ?? 0).toBeGreaterThan(80)
+    }
+    expect(tools[1].description).toContain('scan_file')
+    expect(tools[1].description).toContain('redact_directory')
+    expect(tools[1].description).toContain('overwrite')
+    expect(tools[4].description).toContain('rulePackIds')
 
     // Verify optional configPath, maxBytes, minRisk, and glob schema fields
     expect(tools[0].inputSchema?.properties).toHaveProperty('configPath')

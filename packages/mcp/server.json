@@ -3,7 +3,7 @@
   "name": "io.github.seakee/maskrail",
   "title": "MaskRail",
   "description": "Local-first stdio MCP server to scan and redact logs, configs, and PII without leaking secrets.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "websiteUrl": "https://www.maskrail.com",
   "icons": [
     {
@@ -23,7 +23,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@maskrail/mcp",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
