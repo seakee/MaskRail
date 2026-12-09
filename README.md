@@ -1,219 +1,213 @@
-# MaskRail
+<div align="center">
 
-[简体中文](README.zh-CN.md) · [**Try Online (maskrail.com)**](https://www.maskrail.com) · [Image Redactor](https://www.maskrail.com/image/) · [PDF Redactor](https://www.maskrail.com/pdf/) · [Docs](https://doc.maskrail.com/en/) · [Open-Source Demo](https://seakee.github.io/MaskRail/)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/logo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/logo.svg">
+  <img src="assets/readme/logo.svg" alt="MaskRail" width="380">
+</picture>
 
-[![Release](https://img.shields.io/github/v/release/seakee/MaskRail)](https://github.com/seakee/MaskRail/releases)
-[![CI](https://github.com/seakee/MaskRail/actions/workflows/ci.yml/badge.svg)](https://github.com/seakee/MaskRail/actions/workflows/ci.yml)
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](LICENSE)
+<br />
 
-**MaskRail** is a local-first **text, image, and PDF redaction toolkit** for developers who need to sanitize logs, `.env` configs, stack traces, troubleshooting screenshots, and documents before sharing them with AI tools, teammates, or issue trackers.
+**Local-first text, image, and PDF redaction for developers, DevOps, and AI workflows.**<br />
+Sanitize logs, `.env`, HAR traces, screenshots, and PDFs in memory — zero uploads, zero accounts, one shared 116-rule engine across Web, CLI, MCP, and SDKs.
 
-Everything runs on your device—in your browser or local terminal. No account, no upload flow, and no server-side document processing.
+<br />
 
-> Before you post, sanitize.
+[![MaskRail MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/seakee/MaskRail/badges/score.svg)](https://glama.ai/mcp/servers/seakee/MaskRail)
+[![MCP Registry](https://img.shields.io/badge/MCP%20Registry-io.github.seakee%2Fmaskrail-0D9488?style=flat-square)](https://registry.modelcontextprotocol.io/v0.1/servers?search=maskrail)
+[![@maskrail/cli](https://img.shields.io/npm/v/@maskrail/cli?style=flat-square&label=%40maskrail%2Fcli&color=0D9488)](https://www.npmjs.com/package/@maskrail/cli)
+[![@maskrail/mcp](https://img.shields.io/npm/v/@maskrail/mcp?style=flat-square&label=%40maskrail%2Fmcp&color=0D9488)](https://www.npmjs.com/package/@maskrail/mcp)
+[![CI](https://img.shields.io/github/actions/workflow/status/seakee/MaskRail/pages.yml?branch=main&style=flat-square&label=CI)](https://github.com/seakee/MaskRail/actions/workflows/pages.yml)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)](LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/seakee/MaskRail?style=flat-square&color=f59e0b)](https://github.com/seakee/MaskRail)
 
-## 5-Second Example
+<br />
 
+[Live App (9 Languages)](https://www.maskrail.com) &nbsp;·&nbsp; [Documentation](https://doc.maskrail.com/) &nbsp;·&nbsp; [116 Rules](https://www.maskrail.com/rules/) &nbsp;·&nbsp; [Compare](https://www.maskrail.com/compare/) &nbsp;·&nbsp; [30s Privacy Proof](https://www.maskrail.com/trust/) &nbsp;·&nbsp; [简体中文](README.zh-CN.md)
+
+</div>
+
+---
+
+## Preview
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/readme/text-en.png" alt="MaskRail Text Redaction Workbench" width="420" /><br />
+      <sub><b>Text Redaction</b> — 20 packs / 116 deterministic rules, instant toggle</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/readme/image-en.png" alt="MaskRail Image Redaction" width="420" /><br />
+      <sub><b>Image Redaction</b> — Blur, mosaic, solid black + EXIF/GPS stripped</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="assets/readme/pdf-en.png" alt="MaskRail PDF Redaction" width="420" /><br />
+      <sub><b>PDF Redaction</b> — Page-by-page raster rebuild destroys hidden text layers</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="assets/readme/rules-en.png" alt="MaskRail 116 Rules Catalog" width="420" /><br />
+      <sub><b>Rule Catalog</b> — Global secrets, W3C HAR 1.2 &amp; 7 regional PII packs</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+---
+
+## Why MaskRail
+
+- **Verifiable zero-upload privacy** — Runs 100% locally in memory (offline PWA supported). Open DevTools Network & Storage tabs and verify zero outbound payload traffic in 30 seconds ([Privacy Proof](https://www.maskrail.com/trust/)).
+- **Deterministic 20-pack / 116-rule engine with official checksums** — Detects AI keys, cloud/DB credentials, K8s secrets, W3C HAR 1.2 cookies/headers, sensitive URL query params, and statutory IDs across **7 regions** (US, EU/UK/DE/FR/ES, CN, JP, KR, TW, BR/LATAM including 2026 alphanumeric CNPJ) with mathematical validators (`Mod-11`, `Luhn`, `ISO 13616 MOD-97`, `INSEE Mod-97`, `Mod-23`) — no 500 MB ML model download required.
+- **Irreversible image & PDF redaction** — Unlike simple preview/annotation tools that draw a black box over selectable text, MaskRail re-encodes images (stripping EXIF, GPS, and embedded thumbnails) and rebuilds PDFs as clean raster pages (permanently removing underlying text layers and document metadata).
+- **Path-only MCP & CLI for coding agents** — `@maskrail/mcp` scans and redacts local UTF-8 files by path and returns only counts, risk summaries, and output paths — raw secrets never enter Claude Code, Codex, or Cursor context.
+
+```txt
 Before:
+  Authorization: Bearer mr_demo_live_token_998877665544
+  DATABASE_URL=postgres://admin:S3cretPass@10.24.0.15:5432/prod
+  GET https://api.acme.test/export?api_key=mr_qs_991122334455&page=1
+  customer=billing@example.test iban=DE89370400440532013000
 
-```text
-Authorization: Bearer mr_demo_token_998877665544
-DATABASE_URL=postgres://app:DemoPass99@10.24.8.15:5432/orders
-2026-12-08 ERROR Request from 203.0.113.42 (alice@example.com) failed at /Users/alice/app/server.ts:48
+After:
+  Authorization: [REDACTED_AUTHORIZATION_1]
+  DATABASE_URL=[REDACTED_DATABASE_URL_1]
+  GET https://api.acme.test/export?[REDACTED_QUERY_1]
+  customer=b***@example.test iban=[REDACTED_IBAN_1]
 ```
 
-After local MaskRail redaction:
+---
 
-```text
-Authorization: [REDACTED_AUTHORIZATION_1]
-DATABASE_URL=[REDACTED_DATABASE_URL_1]
-2026-12-08 ERROR Request from 203.0.x.x (a***@example.com) failed at /Users/[USER]/app/server.ts:48
-```
+## Quick Start
 
-## Use Online vs Self-Host / Embed
+### 1. Web App (Zero Install, Offline PWA)
 
-| Use Case | Recommended Entry | Details |
-| --- | --- | --- |
-| **Ready-to-use browser app** | **[www.maskrail.com](https://www.maskrail.com)** ([Text](https://www.maskrail.com) · [Image](https://www.maskrail.com/image/) · [PDF](https://www.maskrail.com/pdf/)) | Free official local web app powered by these open-source core packages. Zero uploads, with instant text redaction, feathered blur/mosaic, PDF thumbnail rail, zoom, and fullscreen review |
-| **Verify open-source reference / self-host** | **[Open-Source Demo](https://seakee.github.io/MaskRail/)** / `apps/studio` | Minimal reference Studio UI from this repository for GitHub Pages, static hosting, or internal deployment |
-| **Full bilingual documentation** | **[doc.maskrail.com](https://doc.maskrail.com/en/)** | Standalone technical and privacy docs built directly from `docs/` |
-| **Embed in code / CLI / AI agents** | **npm packages** below, `packages/cli`, `packages/mcp` | Reuse the scanning, image pixel redaction, and PDF rebuild engines in your own apps, scripts, CI, or MCP workflows |
+- **Official Web App (9 languages: EN, 简中, 繁中, JA, KO, DE, ES, FR, PT-BR)**: **[www.maskrail.com](https://www.maskrail.com)**
+- **Minimal Open-Source Studio (GitHub Pages)**: [seakee.github.io/MaskRail](https://seakee.github.io/MaskRail/)
 
-## What You Can Do
-
-- **Text & log redaction**: Clean logs, stack traces, `.env` files, W3C HAR 1.2 captures, request dumps, JSON, YAML, Docker Compose snippets, and support bundles. Ships with 20 built-in rule packs (116 high-precision rules) across 13 global secret/security packs (AI providers, GitHub/GitLab/npm/PyPI/PlanetScale/Neon/Grafana/Postman/SaaS, AWS/Azure/GCP/Alibaba/Tencent/Supabase/Vercel/Vault/Doppler, Stripe, webhooks, DB/Redis, K8s, Nginx, `.env`, HAR 1.2/Web) and 7 locale-adapted regional PII packs (`china`, `pii-us`, `pii-eu-uk`, `pii-jp`, `pii-kr`, `pii-tw`, `pii-latam`) with mathematical checksum validation.
-- **Local image redaction**: Manually redact screenshots locally with solid black boxes, mosaic, or blur, rebuilding pixels and stripping EXIF, GPS, and embedded thumbnails on export.
-- **Local PDF redaction & rebuild**: Visually redact PDF pages locally and rebuild a brand-new raster PDF from scratch—stripping the original selectable text layer, embedded fonts, annotations, form fields, and Info metadata.
-- **Rule testing & local automation**: Validate custom rules in the rule tester, or run local file-path redaction via CLI and MCP (returning only paths, counts, and summaries—never raw secrets).
-
-See the [capability map](docs/en/product/capabilities.md) and [rule coverage](docs/en/development/rule-coverage.md) for the detailed view.
-
-## npm Packages & Quick Integration
-
-Core packages are published to npm under `AGPL-3.0-only` for direct use in browser or Node.js projects:
-
-| Package | Description | npm |
-| --- | --- | --- |
-| `@maskrail/core` | Text scanning, overlap resolution, and placeholder redaction engine | [![npm](https://img.shields.io/npm/v/@maskrail/core)](https://www.npmjs.com/package/@maskrail/core) |
-| `@maskrail/rules` | 20 built-in rule packs (116 rules) covering global developer secrets, HAR 1.2 captures, and locale-adapted checksummed PII | [![npm](https://img.shields.io/npm/v/@maskrail/rules)](https://www.npmjs.com/package/@maskrail/rules) |
-| `@maskrail/image-redactor-core` | Zero-dependency pixel and canvas image redaction engine | [![npm](https://img.shields.io/npm/v/@maskrail/image-redactor-core)](https://www.npmjs.com/package/@maskrail/image-redactor-core) |
-| `@maskrail/pdf-redactor-core` | Normalized PDF page geometry, page-isolated redaction, and clean raster PDF rebuild engine | [![npm](https://img.shields.io/npm/v/@maskrail/pdf-redactor-core)](https://www.npmjs.com/package/@maskrail/pdf-redactor-core) |
-| `@maskrail/local-files` | Local UTF-8 file adapter and `MASKRAIL_ALLOWED_ROOTS` boundary guard | [![npm](https://img.shields.io/npm/v/@maskrail/local-files)](https://www.npmjs.com/package/@maskrail/local-files) |
-| `@maskrail/cli` | Zero-install `npx` CLI for local log & config redaction | [![npm](https://img.shields.io/npm/v/@maskrail/cli)](https://www.npmjs.com/package/@maskrail/cli) |
-| `@maskrail/mcp` | Local stdio MCP server for file-path redaction without leaking raw secrets into chat | [![npm](https://img.shields.io/npm/v/@maskrail/mcp)](https://www.npmjs.com/package/@maskrail/mcp) |
-
-One-line CLI, MCP & Agent Skill (Node.js >= 20):
+### 2. CLI (`@maskrail/cli`)
 
 ```bash
-# Local file redaction from terminal (never prints raw secrets)
-npx -y @maskrail/cli redact --in ./server.log --out ./server.sanitized.log
+# Redact a single log, .env, CSV, or 50 MB HAR file locally
+npx -y @maskrail/cli redact --in ./incident.log --out ./incident.redacted.log
+npx -y @maskrail/cli redact --in ./trace.har --out ./trace.clean.har --max-bytes 52428800
 
-# Install cross-platform Agent Skill (Claude Code / Codex / Cursor)
-npx skills add seakee/MaskRail
+# Redact a directory with regional rules (prints a JSON summary to stdout; never echoes raw secrets)
+npx -y @maskrail/cli redact --dir ./logs --out-dir ./logs-redacted --region EU
+
+# CI / pre-commit leak check (exits non-zero on findings)
+npx -y @maskrail/cli scan --dir ./artifacts --min-risk medium --fail-on-findings
 ```
 
-MCP client config (`mcp.json` — see [MCP harness guide](docs/en/tools/mcp.md) for Claude Code, Codex TOML, VS Code, and OpenCode, or hand [`doc.maskrail.com/agent-setup.md`](https://doc.maskrail.com/agent-setup.md) to your agent to auto-configure):
+### 3. MCP Server (`@maskrail/mcp`)
+
+Official MCP Registry ID: **`io.github.seakee/maskrail`** · Glama: **[glama.ai/mcp/servers/seakee/MaskRail](https://glama.ai/mcp/servers/seakee/MaskRail)**
 
 ```json
 {
   "mcpServers": {
     "maskrail": {
       "command": "npx",
-      "args": ["-y", "@maskrail/mcp"]
+      "args": ["-y", "@maskrail/mcp"],
+      "env": {
+        "MASKRAIL_ALLOWED_ROOTS": "/path/to/your/workspace"
+      }
     }
   }
 }
 ```
 
-TypeScript / JavaScript SDK quick start:
+Exposes 5 path-only tools: `scan_file`, `redact_file`, `scan_directory`, `redact_directory`, and `list_rule_packs`. See [`packages/mcp/README.md`](packages/mcp/README.md).
+
+### 4. Agent Skill & TypeScript SDK
 
 ```bash
-pnpm add @maskrail/core @maskrail/rules
+# Install the local-redaction skill for Claude Code, Codex, Cursor, etc.
+npx skills add seakee/MaskRail
 ```
 
 ```ts
 import { redactText, scanText } from '@maskrail/core'
-import { getRulesFromPacks } from '@maskrail/rules'
+import { getRulesForLocale } from '@maskrail/rules'
 
-const raw = 'Authorization: Bearer mr_demo_token_998877665544'
-const findings = scanText(raw, getRulesFromPacks())
-const { output } = redactText(raw, findings)
-// => Authorization: [REDACTED_AUTHORIZATION_1]
+const rawText = 'Authorization: Bearer mr_demo_token_1234567890'
+const rules = getRulesForLocale('en')
+const findings = scanText(rawText, rules)
+const { output } = redactText(rawText, findings)
 ```
 
-## Documentation
+---
 
-Full bilingual documentation is live at **[doc.maskrail.com](https://doc.maskrail.com)** (built directly from `docs/` via `apps/docs`), and the browser Studio also includes an in-app `/docs` view:
+## Built-in Coverage & Packages
 
-- [Online Docs — English](https://doc.maskrail.com/en/) ([Markdown source](docs/en/))
-- [在线文档 — 简体中文](https://doc.maskrail.com/zh-CN/) ([Markdown 源文件](docs/zh-CN/))
+- **13 Global Security Packs (93 rules)**: `general` (headers, JWT, PEM/SSH, URL sensitive query, emails, IPs, paths), `ai-api`, `ai-tools`, `github`, `dev-saas`, `cloud`, `payments`, `docker`, `kubernetes`, `nginx`, `env`, `web` (incl. W3C HAR 1.2 pairs & cookies), `webhook`.
+- **7 Regional PII Packs (23 rules, auto-selected by locale or `--region`)**: `china` (ID card, mobile, passport, USCC), `pii-us`, `pii-eu-uk` (`IBAN`, `UK NINO`, `EU VAT`, `DE Steuer-ID`, `FR NIR`, `ES DNI/NIE`), `pii-jp` (`My Number` MIC Mod-11, `Corporate Number` NTA Mod-9), `pii-kr`, `pii-tw`, `pii-latam` (`BR CPF`, `BR CNPJ` incl. 2026 alphanumeric).
+- Browse the full searchable matrix at **[www.maskrail.com/rules/](https://www.maskrail.com/rules/)** or see honest trade-offs vs Microsoft Presidio, Gitleaks/TruffleHog, and Adobe Acrobat Pro at **[www.maskrail.com/compare/](https://www.maskrail.com/compare/)**.
 
-Key guides:
+| Package | Role | npm |
+| --- | --- | --- |
+| `@maskrail/core` | Zero-dependency scanning, overlap resolution & placeholder redaction engine | [`@maskrail/core`](https://www.npmjs.com/package/@maskrail/core) |
+| `@maskrail/rules` | 20 packs / 116 deterministic rules + regional statutory checksum validators | [`@maskrail/rules`](https://www.npmjs.com/package/@maskrail/rules) |
+| `@maskrail/local-files` | Safe local UTF-8 file & directory traversal with root allowlists and size caps | [`@maskrail/local-files`](https://www.npmjs.com/package/@maskrail/local-files) |
+| `@maskrail/cli` | Local file, directory & stdin redaction CLI for terminal and CI pipelines | [`@maskrail/cli`](https://www.npmjs.com/package/@maskrail/cli) |
+| `@maskrail/mcp` | Path-only stdio MCP server (`io.github.seakee/maskrail`) for coding agents | [`@maskrail/mcp`](https://www.npmjs.com/package/@maskrail/mcp) |
+| `@maskrail/image-redactor-core` | Pure-TS pixel-level image redaction (blur, mosaic, blackout, EXIF strip) | [`@maskrail/image-redactor-core`](https://www.npmjs.com/package/@maskrail/image-redactor-core) |
+| `@maskrail/pdf-redactor-core` | Pure-TS PDF coordinate mapping & rasterized text-layer-stripping rebuild | [`@maskrail/pdf-redactor-core`](https://www.npmjs.com/package/@maskrail/pdf-redactor-core) |
 
-- [Self-hosting](docs/en/deployment/self-hosting.md) · [GitHub Pages deployment](docs/en/deployment/github-pages.md)
-- [Image Redactor](docs/en/tools/image-redactor.md) · [PDF Redactor](docs/en/tools/pdf-redactor.md)
-- [CLI](docs/en/tools/cli.md) · [MCP](docs/en/tools/mcp.md) · [Agent Skill](docs/en/tools/agent-skill.md) · [Agent Auto-Setup](docs/en/tools/agent-setup.md)
-- [Rule authoring](docs/en/development/rule-authoring.md) · [Privacy model](docs/en/product/privacy-model.md)
+---
 
-## Project Layout
+<details>
+<summary><b>Development, Self-Hosting &amp; Repository Structure</b></summary>
 
-MaskRail is a monorepo with the following surfaces:
-
-- `apps/studio`: open-source browser workspace for log sanitizing, manual image redaction, visual PDF redaction, and rule testing.
-- `apps/docs`: standalone static bilingual documentation site (`doc.maskrail.com`).
-- `packages/cli` and `packages/mcp`: local file-path tools for shell, CI, and AI agent workflows (`@maskrail/cli`, `@maskrail/mcp`).
-- `skills/maskrail-local-redaction`: cross-platform local-first redaction skill (`SKILL.md`) for coding agents.
-
-Shared packages:
-
-- `packages/core`: text scan and redact engine (`@maskrail/core`).
-- `packages/rules`: built-in rule packs (`@maskrail/rules`).
-- `packages/image-redactor-core`: zero-dependency pixel and canvas image redaction engine (`@maskrail/image-redactor-core`).
-- `packages/pdf-redactor-core`: normalized page coordinates, page-isolated redaction, and clean raster PDF rebuilding engine (`@maskrail/pdf-redactor-core`).
-- `packages/local-files`: local file adapter shared by CLI and MCP (`@maskrail/local-files`).
-See [project structure](docs/en/development/project-structure.md) for package boundaries and dependency flow.
-
-## Privacy Model
-
-MaskRail is designed around a simple rule: raw content stays in the browser runtime or in local files.
-
-- Studio processes text, image, and PDF inputs locally in the browser (the PDF worker is bundled locally with zero external CDN requests).
-- CLI and MCP tools return paths, counts, and summaries instead of raw matches.
-- The service worker only caches static app assets from the same origin.
-- User content is not written to `localStorage` by MaskRail.
-
-See [Privacy](PRIVACY.md), [Security](SECURITY.md), [privacy model](docs/en/product/privacy-model.md), and [how local processing works](docs/en/product/how-local-processing-works.md).
-
-## Run Locally
+Requirements: **Node.js `>= 20`** and **`pnpm`** (pinned `11.5.2`).
 
 ```bash
-corepack enable
 pnpm install
-pnpm dev
+pnpm dev              # Start local open-source Studio
+pnpm check            # Typecheck + Vitest + Docs Gate + Studio & Docs builds
+pnpm test:e2e         # Playwright E2E suite (Studio)
 ```
 
-Build and check:
+Self-host the minimal Studio under a subpath (e.g. GitHub Pages):
 
 ```bash
-pnpm check
-```
-
-Browser regression tests (run `pnpm exec playwright install chromium` first if needed):
-
-```bash
-pnpm test:e2e
-pnpm test:e2e:base
-```
-
-Run local file redaction:
-
-```bash
-pnpm cli -- redact --in ./server.log --out ./server.sanitized.log
-```
-
-Start the local MCP server:
-
-```bash
-pnpm mcp
-```
-
-## Deploy
-
-Build the static Studio app:
-
-```bash
-pnpm build
-```
-
-The static output is written to `apps/studio/dist/`.
-
-For a GitHub Pages project site:
-
-```bash
-VITE_BASE_PATH=/<repo-name>/ pnpm build
+VITE_BASE_PATH=/MaskRail/ pnpm build
 cp apps/studio/dist/index.html apps/studio/dist/404.html
 ```
 
-The repository includes `.github/workflows/pages.yml` to run this automatically on `main`. See [GitHub Pages deployment](docs/en/deployment/github-pages.md).
+Run the MCP server via Docker (multi-stage non-root `node:24-alpine` image):
 
-## Official vs Self-Hosted
+```bash
+docker build -t maskrail-mcp .
+docker run --rm -i --network=none --read-only \
+  -v /path/to/workspace:/workspace \
+  -e MASKRAIL_ALLOWED_ROOTS=/workspace \
+  maskrail-mcp
+```
 
-The source code is open source and self-hostable. The official hosted web app runs at **[www.maskrail.com](https://www.maskrail.com)**.
+- `packages/` — 7 publishable npm packages (`core`, `rules`, `local-files`, `cli`, `mcp`, `image-redactor-core`, `pdf-redactor-core`)
+- `apps/studio/` — Minimal open-source browser workbench
+- `apps/docs/` + `docs/` — Bilingual documentation source powering [doc.maskrail.com](https://doc.maskrail.com/)
+- `skills/maskrail-local-redaction/` — Reusable Agent Skill
 
-Self-hosted public versions must use their own branding and must not imply that they are the official hosted version. See [Trademark](TRADEMARK.md).
+</details>
 
-## Contributing
+---
 
-Useful contributions include new rules, false-positive reports, false-negative reports, UI improvements, documentation, and real-world examples with sensitive values already removed.
+## More Projects by Seakee
 
-See [Contributing](CONTRIBUTING.md) and [rule authoring](docs/en/development/rule-authoring.md).
+Building local-first developer infrastructure and AI workflow tools:
 
-## Security
+| Project | Description | Links |
+| --- | --- | --- |
+| **[CPAMP (`cpamp-hq/cpamp`)](https://github.com/cpamp-hq/cpamp)** | Self-hosted management & observability dashboard for CLIProxyAPI (CPA) — live request monitoring, usage & cost analytics, quota orchestration, and credential automation (MIT). Pair **CPAMP** for AI gateway observability with **MaskRail** to locally redact logs, configs, and screenshots before sharing issues or prompting AI. | [GitHub](https://github.com/cpamp-hq/cpamp) · [Website](https://cpamp.seakee.dev/) · [Docs](https://cpamp-docs.seakee.dev/) |
 
-Do not report security issues in public issues. See [Security](SECURITY.md).
+---
 
-MaskRail helps reduce accidental leaks, but it cannot guarantee perfect detection. Always review exported content before publishing.
+## Security, Privacy & License
 
-## License
-
-AGPL-3.0-only. See [LICENSE](LICENSE).
+- **Security, Privacy & Contributing**: Never paste unredacted production secrets into public issues. See [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [TRADEMARK.md](TRADEMARK.md).
+- **License**: [GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE). For commercial licensing inquiries, contact `seakee@maskrail.com`.
