@@ -1,4 +1,6 @@
 # @maskrail/mcp
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-seakee-maskrail-b28569f2/badge.svg)](https://www.tensorblock.co/mcp/servers/github-seakee-maskrail-b28569f2)
+
 
 Local-first stdio Model Context Protocol (MCP) server for scanning and redacting local UTF-8 files by path—so raw logs, configs, and secrets never enter AI model context.
 
