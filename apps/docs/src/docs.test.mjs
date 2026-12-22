@@ -20,6 +20,10 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.equal(existsSync(join(tmpOut, 'index.html')), true)
     assert.equal(existsSync(join(tmpOut, '404.html')), true)
     assert.equal(existsSync(join(tmpOut, 'robots.txt')), true)
+    assert.equal(
+      readFileSync(join(tmpOut, 'robots.txt'), 'utf8'),
+      'User-agent: *\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nAllow: /\n\nSitemap: https://doc.maskrail.com/sitemap.xml\n',
+    )
     assert.equal(existsSync(join(tmpOut, 'sitemap.xml')), true)
     assert.equal(existsSync(join(tmpOut, '_headers')), true)
     assert.equal(existsSync(join(tmpOut, 'en/product/capabilities/index.html')), true)

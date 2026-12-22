@@ -1004,7 +1004,7 @@ ${sitemapEntries
     writeFileSync(join(distRoot, 'sitemap.xml'), sitemapXml, 'utf8')
     writeFileSync(
       join(distRoot, 'robots.txt'),
-      `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
+      `User-agent: *\nContent-Signal: ai-train=yes, search=yes, ai-input=yes\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`,
       'utf8',
     )
 
