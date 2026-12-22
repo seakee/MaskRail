@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   cpSync,
   existsSync,
@@ -25,6 +26,7 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const DEFAULT_DOCS_DIR = resolve(__dirname, '../../../docs')
+const DEFAULT_SKILLS_DIR = resolve(__dirname, '../../../skills')
 const DEFAULT_OUT_DIR = resolve(__dirname, '../dist')
 const ASSETS_SRC_DIR = resolve(__dirname, './assets')
 
@@ -299,6 +301,47 @@ function formatMarkdownFrontmatter({ title, description, canonical, lang, llms }
     '',
     '',
   ].join('\n')
+}
+
+const AGENT_SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+function unquoteYamlScalar(raw) {
+  const value = raw.trim()
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    try {
+      return JSON.parse(value)
+    } catch {
+      return value.slice(1, -1)
+    }
+  }
+  if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
+    return value.slice(1, -1).replace(/''/g, "'")
+  }
+  return value
+}
+
+function parseSkillFrontmatter(markdown, sourcePath) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(markdown)
+  if (!match) {
+    throw new Error(`Agent Skills build failed: missing YAML frontmatter in "${sourcePath}".`)
+  }
+  const fields = Object.create(null)
+  for (const line of match[1].split(/\r?\n/)) {
+    const fieldMatch = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line)
+    if (!fieldMatch) continue
+    fields[fieldMatch[1]] = unquoteYamlScalar(fieldMatch[2])
+  }
+  if (!fields.name || !fields.description) {
+    throw new Error(
+      `Agent Skills build failed: frontmatter in "${sourcePath}" must define "name" and "description".`,
+    )
+  }
+  if (fields.name.length > 64 || !AGENT_SKILL_NAME_RE.test(fields.name)) {
+    throw new Error(
+      `Agent Skills build failed: invalid skill name "${fields.name}" in "${sourcePath}".`,
+    )
+  }
+  return fields
 }
 
 function formatMarkdownTitle(title) {
@@ -776,12 +819,18 @@ function renderNotFoundHtml() {
 
 export async function buildDocs({
   docsDir = DEFAULT_DOCS_DIR,
+  skillsDir,
   outDir = DEFAULT_OUT_DIR,
   siteUrl = SITE_URL,
 } = {}) {
   const docsRoot = resolve(docsDir)
+  const siblingSkillsRoot = resolve(docsRoot, '..', 'skills')
+  const skillsSrcRoot = skillsDir
+    ? resolve(skillsDir)
+    : existsSync(siblingSkillsRoot)
+      ? siblingSkillsRoot
+      : DEFAULT_SKILLS_DIR
   const distRoot = resolve(outDir)
-
   // Docs Gate 1: Verify locale symmetry between en/ and zh-CN/
   const filesByLocale = {}
   for (const locale of LOCALES) {
@@ -1166,11 +1215,81 @@ ${renderLlmsSectionLinks('zh-CN')}
       'MaskRail 本地优先脱敏核心、规则库、图片/PDF 引擎、CLI、MCP 与 Agent Skill 完整简体中文文档。',
     )
 
+    // Agent Skills Discovery RFC v0.2.0 directory (/.well-known/agent-skills/)
+    const skillsRoot = join(distRoot, '.well-known', 'agent-skills')
+    const canonicalSkillSrc = join(skillsSrcRoot, 'maskrail-local-redaction', 'SKILL.md')
+    if (!existsSync(canonicalSkillSrc)) {
+      throw new Error(
+        `Agent Skills build failed: missing canonical skill source "${canonicalSkillSrc}".`,
+      )
+    }
+    const canonicalSkillContent = readFileSync(canonicalSkillSrc, 'utf8')
+    const canonicalSkillMeta = parseSkillFrontmatter(canonicalSkillContent, canonicalSkillSrc)
+
+    const agentSetupSrc = join(docsRoot, 'en', 'tools', 'agent-setup.md')
+    if (!existsSync(agentSetupSrc)) {
+      throw new Error(`Agent Skills build failed: missing source "${agentSetupSrc}".`)
+    }
+    const agentSetupDescription =
+      'Auto-configure the local @maskrail/mcp server and install the maskrail-local-redaction Agent Skill for Claude Code, Codex, Cursor, VS Code Copilot, OpenCode, Windsurf, Cline, Roo Code, or Gemini CLI.'
+    const agentSetupRewritten = rewriteMarkdownDocLinks(
+      readFileSync(agentSetupSrc, 'utf8'),
+      agentSetupSrc,
+      docsRoot,
+      siteUrl,
+      {
+        canonicalDocUrl: `${siteUrl}/en/tools/agent-setup/`,
+        expandRefLinks: true,
+        stripHtmlComments: true,
+      },
+    )
+    const agentSetupSkillContent = `---\nname: maskrail-agent-setup\ndescription: ${JSON.stringify(agentSetupDescription)}\n---\n\n${agentSetupRewritten}`
+
+    const skillEntries = [
+      {
+        name: canonicalSkillMeta.name,
+        description: canonicalSkillMeta.description,
+        content: canonicalSkillContent,
+      },
+      {
+        name: 'maskrail-agent-setup',
+        description: agentSetupDescription,
+        content: agentSetupSkillContent,
+      },
+    ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+
+    const agentSkills = skillEntries.map((skill) => {
+      const dest = join(skillsRoot, skill.name, 'SKILL.md')
+      mkdirSync(dirname(dest), { recursive: true })
+      writeFileSync(dest, skill.content, 'utf8')
+      const digest = createHash('sha256')
+        .update(Buffer.from(skill.content, 'utf8'))
+        .digest('hex')
+      return {
+        name: skill.name,
+        type: 'skill-md',
+        description: skill.description,
+        url: `/.well-known/agent-skills/${skill.name}/SKILL.md`,
+        digest: `sha256:${digest}`,
+      }
+    })
+
+    const agentSkillsIndex = {
+      $schema: 'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+      skills: agentSkills,
+    }
+    writeFileSync(
+      join(skillsRoot, 'index.json'),
+      `${JSON.stringify(agentSkillsIndex, null, 2)}\n`,
+      'utf8',
+    )
+
     return {
       pageCount,
       searchEntries: searchIndex.length,
       sitemapCount: sitemapEntries.length,
       markdownMirrorsCount,
+      agentSkillsCount: agentSkills.length,
       outDir: distRoot,
     }
   } finally {

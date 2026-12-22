@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -14,6 +15,10 @@ import docsWorker, {
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REAL_DOCS_DIR = resolve(__dirname, '../../../docs')
+const CANONICAL_SKILL_SOURCE = resolve(
+  __dirname,
+  '../../../skills/maskrail-local-redaction/SKILL.md',
+)
 const ASSETS_HEADERS_PATH = resolve(__dirname, 'assets/_headers')
 const DOCS_ORIGIN = 'https://doc.maskrail.com'
 
@@ -109,6 +114,7 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.equal(stats.searchEntries, 38)
     assert.equal(stats.sitemapCount, 38)
     assert.equal(stats.markdownMirrorsCount, 39)
+    assert.equal(stats.agentSkillsCount, 2)
 
     assert.equal(existsSync(join(tmpOut, 'index.html')), true)
     assert.equal(existsSync(join(tmpOut, '404.html')), true)
@@ -172,6 +178,44 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.match(llmsFullZh, /Canonical URL: https:\/\/doc\.maskrail\.com\/zh-CN\/tools\/mcp\//)
     assert.doesNotMatch(llmsFullZh, /\]\(\.\/[a-z0-9-]+\.md\)/)
     assert.doesNotMatch(llmsFullZh, /<!--[\s\S]*?-->/)
+
+    // Verify RFC v0.2.0 Agent Skills Discovery directory
+    const skillsIndexPath = join(tmpOut, '.well-known/agent-skills/index.json')
+    assert.equal(existsSync(skillsIndexPath), true)
+    const skillsIndex = JSON.parse(readFileSync(skillsIndexPath, 'utf8'))
+    assert.equal(
+      skillsIndex.$schema,
+      'https://schemas.agentskills.io/discovery/0.2.0/schema.json',
+    )
+    const skillNames = skillsIndex.skills.map((skill) => skill.name)
+    assert.deepEqual(skillNames, ['maskrail-agent-setup', 'maskrail-local-redaction'])
+    for (const skill of skillsIndex.skills) {
+      assert.match(skill.name, /^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+      assert.equal(skill.type, 'skill-md')
+      assert.equal(typeof skill.description, 'string')
+      assert.ok(skill.description.trim().length > 0)
+      assert.equal(skill.url, `/.well-known/agent-skills/${skill.name}/SKILL.md`)
+      const skillFilePath = join(tmpOut, skill.url)
+      assert.equal(existsSync(skillFilePath), true)
+      const skillBytes = readFileSync(skillFilePath)
+      const expectedDigest = `sha256:${createHash('sha256').update(skillBytes).digest('hex')}`
+      assert.equal(skill.digest, expectedDigest)
+    }
+    const agentSetupSkill = readFileSync(
+      join(tmpOut, '.well-known/agent-skills/maskrail-agent-setup/SKILL.md'),
+      'utf8',
+    )
+    assert.match(agentSetupSkill, /^---\nname: maskrail-agent-setup\ndescription: .+\n---\n\n/)
+    assert.doesNotMatch(agentSetupSkill, /\]\(\.\/[a-z0-9-]+\.md\)/)
+    assert.equal(
+      Buffer.compare(
+        readFileSync(join(tmpOut, '.well-known/agent-skills/maskrail-local-redaction/SKILL.md')),
+        readFileSync(CANONICAL_SKILL_SOURCE),
+      ),
+      0,
+    )
+    assert.match(headers, /^\/\.well-known\/agent-skills\/index\.json$/m)
+    assert.match(headers, /^\/\.well-known\/agent-skills\/\*\/SKILL\.md$/m)
 
     // Verify home page omits degenerate 1-item BreadcrumbList, exposes rel="describedby", and preserves dark theme init
     const enHomeHtml = readFileSync(join(tmpOut, 'en/index.html'), 'utf8')

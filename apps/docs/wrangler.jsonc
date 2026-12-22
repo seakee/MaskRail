@@ -18,7 +18,8 @@
       "!/zh-CN/llms-full.txt",
       "!/agent-setup.md",
       "!/zh-CN/agent-setup.md",
-      "!/ff3c445dfed489415f64a446ff1d7adf.txt"
+      "!/ff3c445dfed489415f64a446ff1d7adf.txt",
+      "!/.well-known/agent-skills/*"
     ]
   },
   "preview_urls": true

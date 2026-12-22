@@ -40,3 +40,15 @@
 /__md/*
   Content-Type: text/markdown; charset=utf-8
   X-Robots-Tag: noindex
+
+/.well-known/agent-skills/index.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=300
+  Access-Control-Allow-Origin: *
+  X-Robots-Tag: noindex
+
+/.well-known/agent-skills/*/SKILL.md
+  Content-Type: text/markdown; charset=utf-8
+  Cache-Control: public, max-age=300
+  Access-Control-Allow-Origin: *
+  X-Robots-Tag: noindex
