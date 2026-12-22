@@ -6,12 +6,6 @@ import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { buildDocs, rewriteMarkdownDocLinks } from './build.mjs'
-import docsWorker, {
-  SECURITY_HEADERS,
-  buildDiscoveryLinkHeader,
-  prefersMarkdown,
-  resolveMarkdownAssetPath,
-} from './worker.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REAL_DOCS_DIR = resolve(__dirname, '../../../docs')
@@ -19,8 +13,6 @@ const CANONICAL_SKILL_SOURCE = resolve(
   __dirname,
   '../../../skills/maskrail-local-redaction/SKILL.md',
 )
-const ASSETS_HEADERS_PATH = resolve(__dirname, 'assets/_headers')
-const DOCS_ORIGIN = 'https://doc.maskrail.com'
 
 function parseHeadersRuleBlock(text, rule) {
   const lines = text.split(/\r?\n/)
@@ -42,70 +34,6 @@ function parseHeadersRuleBlock(text, rule) {
   return headers
 }
 
-/**
- * Minimal static-asset stand-in for `env.ASSETS` that serves a built `dist`
- * directory with Cloudflare's implicit `/path/ -> /path/index.html` resolution.
- */
-function createAssetFetcher(distDir) {
-  return {
-    async fetch(input) {
-      const request = input instanceof Request ? input : new Request(input)
-      const url = new URL(request.url)
-      const relPath = decodeURIComponent(url.pathname)
-        .replace(/^\/+/, '')
-        .replace(/\/+$/, '')
-      const candidates = []
-      if (relPath === '') {
-        candidates.push('index.html')
-      } else {
-        candidates.push(relPath)
-        candidates.push(join(relPath, 'index.html'))
-      }
-      for (const candidate of candidates) {
-        const filePath = join(distDir, candidate)
-        if (existsSync(filePath) && !existsSync(join(filePath, 'index.html'))) {
-          const body = request.method === 'HEAD' ? null : readFileSync(filePath)
-          const contentType = candidate.endsWith('.html')
-            ? 'text/html; charset=utf-8'
-            : candidate.endsWith('.md')
-              ? 'text/markdown; charset=utf-8'
-              : 'text/plain; charset=utf-8'
-          const responseHeaders = { 'Content-Type': contentType }
-          if (candidate.startsWith('__md/') || candidate.startsWith('__md\\')) {
-            responseHeaders['X-Robots-Tag'] = 'noindex'
-          }
-          return new Response(body, { status: 200, headers: responseHeaders })
-        }
-      }
-      const notFound = join(distDir, '404.html')
-      const body =
-        request.method === 'HEAD'
-          ? null
-          : existsSync(notFound)
-            ? readFileSync(notFound)
-            : '404 Not Found'
-      return new Response(body, {
-        status: 404,
-        headers: { 'Content-Type': 'text/html; charset=utf-8' },
-      })
-    },
-  }
-}
-
-function makeAssetRequest(pathname, headers = {}, method = 'GET') {
-  return new Request(`${DOCS_ORIGIN}${pathname}`, { method, headers })
-}
-
-function assertSecurityHeadersAndVary(response) {
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
-    assert.equal(response.headers.get(name), value, `expected ${name} header`)
-  }
-  const varyTokens = (response.headers.get('vary') ?? '')
-    .split(',')
-    .map((token) => token.trim().toLowerCase())
-  assert.ok(varyTokens.includes('accept'), 'expected Vary to include Accept')
-}
-
 test('builds all bilingual docs pages, search index, sitemap, headers and 404 cleanly', async () => {
   const tmpOut = mkdtempSync(join(tmpdir(), 'maskrail-docs-out-'))
   try {
@@ -113,7 +41,6 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.equal(stats.pageCount, 38)
     assert.equal(stats.searchEntries, 38)
     assert.equal(stats.sitemapCount, 38)
-    assert.equal(stats.markdownMirrorsCount, 39)
     assert.equal(stats.agentSkillsCount, 2)
 
     assert.equal(existsSync(join(tmpOut, 'index.html')), true)
@@ -152,10 +79,14 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.match(headers, /^\/zh-CN\/llms-full\.txt$/m)
     assert.match(headers, /X-Robots-Tag:\s*noindex/)
     assert.match(headers, /^\/ff3c445dfed489415f64a446ff1d7adf\.txt$/m)
-    assert.match(headers, /^\/__md\/\*$/m)
-    const mirrorHeaderBlock = parseHeadersRuleBlock(headers, '/__md/*')
-    assert.equal(mirrorHeaderBlock.get('Content-Type'), 'text/markdown; charset=utf-8')
-    assert.equal(mirrorHeaderBlock.get('X-Robots-Tag'), 'noindex')
+    for (const [routePath, expectedLink] of [
+      ['/', '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"'],
+      ['/en/', '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"'],
+      ['/zh-CN/', '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"'],
+    ]) {
+      const linkBlock = parseHeadersRuleBlock(headers, routePath)
+      assert.equal(linkBlock.get('Link'), expectedLink, `Link header mismatch for ${routePath}`)
+    }
     assert.equal(
       readFileSync(join(tmpOut, 'ff3c445dfed489415f64a446ff1d7adf.txt'), 'utf8').trim(),
       'ff3c445dfed489415f64a446ff1d7adf',
@@ -235,25 +166,6 @@ test('builds all bilingual docs pages, search index, sitemap, headers and 404 cl
     assert.equal(searchIndex.filter((e) => e.locale === 'en').length, 19)
     assert.equal(searchIndex.filter((e) => e.locale === 'zh-CN').length, 19)
 
-    // Verify clean per-page Markdown mirrors and their YAML frontmatter
-    const mirrorPaths = [
-      'index.md',
-      'en/index.md',
-      'en/tools/mcp/index.md',
-      'zh-CN/tools/cli/index.md',
-    ]
-    for (const mirrorPath of mirrorPaths) {
-      const fullPath = join(tmpOut, '__md', mirrorPath)
-      assert.equal(existsSync(fullPath), true, `expected ${mirrorPath} mirror to exist`)
-      const content = readFileSync(fullPath, 'utf8')
-      assert.match(content, /^---\n/)
-      assert.match(content, /^canonical: "https:\/\/doc\.maskrail\.com\//m)
-      assert.match(content, /^title: "/m)
-      assert.match(content, /^lang: "/m)
-      assert.match(content, /https:\/\/doc\.maskrail\.com\//)
-      assert.doesNotMatch(content, /\]\(\.\/[^)]*\.md\)/)
-      assert.doesNotMatch(content, /<!--[\s\S]*?-->/)
-    }
   } finally {
     rmSync(tmpOut, { recursive: true, force: true })
   }
@@ -368,224 +280,3 @@ test('escapes < inside JSON-LD blocks on pages whose headings or excerpts contai
   }
 })
 
-test('worker SECURITY_HEADERS matches the _headers /* block verbatim', () => {
-  const headerBlock = parseHeadersRuleBlock(readFileSync(ASSETS_HEADERS_PATH, 'utf8'), '/*')
-  assert.equal(headerBlock.size, Object.keys(SECURITY_HEADERS).length)
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
-    assert.equal(headerBlock.get(name), value, `mismatched header ${name}`)
-  }
-})
-
-test('prefersMarkdown follows RFC 9110 explicit media-range quality comparison', () => {
-  const cases = [
-    ['text/markdown', true],
-    ['text/markdown, text/html;q=0.9', true],
-    ['text/markdown, text/html', true],
-    ['text/markdown;q=0.5, text/html;q=0.5', true],
-    ['text/markdown;q=0.3, text/html;q=0.8', false],
-    ['text/html, text/markdown;q=0.5', false],
-    ['text/html;q=0.9, text/markdown;q=0.95', true],
-    ['text/html;q=0, text/markdown;q=0.1', true],
-    ['text/markdown;q=0', false],
-    ['text/markdown;q=0, text/html;q=0.5', false],
-    ['text/html, */*;q=0.8', false],
-    ['*/*', false],
-    ['text/*', false],
-    ['', false],
-    [null, false],
-    ['text/markdown;q=bogus', false],
-    ['text/markdown;q=1.5', false],
-    ['text/markdown;q=-0.2', false],
-    ['text/markdown;q=1e0', false],
-    ['text/markdown;q=0x1', false],
-    ['text/markdown;q=+1', false],
-    ['text/markdown;q=.5', false],
-    ['text/markdown;q=0.12345', false],
-    ['text/markdown;q=0.9;q=0.1', false],
-    [`text/markdown, ${'a/b,'.repeat(1100)}`, false],
-    ['text/markdown;q=0.8, text/html;q=0.2', true],
-    ['TEXT/MARKDOWN', true],
-    ['text/markdown; charset=utf-8', true],
-    ['text/markdown; q=0.7, text/html; q=0.7', true],
-  ]
-  for (const [header, expected] of cases) {
-    assert.equal(prefersMarkdown(header), expected, `Accept: ${header}`)
-  }
-})
-
-test('resolveMarkdownAssetPath maps documentation routes and rejects unsafe paths', () => {
-  assert.equal(resolveMarkdownAssetPath('/'), '/__md/index.md')
-  assert.equal(resolveMarkdownAssetPath('/en'), '/__md/en/index.md')
-  assert.equal(resolveMarkdownAssetPath('/en/'), '/__md/en/index.md')
-  assert.equal(resolveMarkdownAssetPath('/en/tools/mcp'), '/__md/en/tools/mcp/index.md')
-  assert.equal(resolveMarkdownAssetPath('/en/tools/mcp/'), '/__md/en/tools/mcp/index.md')
-  assert.equal(resolveMarkdownAssetPath('/en/index.html'), '/__md/en/index.md')
-  assert.equal(resolveMarkdownAssetPath('/zh-CN/tools/cli/'), '/__md/zh-CN/tools/cli/index.md')
-
-  assert.equal(resolveMarkdownAssetPath('/__md/index.md'), null)
-  assert.equal(resolveMarkdownAssetPath('/__md/en/index.md'), null)
-  assert.equal(resolveMarkdownAssetPath('/__MD/en/index.md'), null)
-  assert.equal(resolveMarkdownAssetPath('/../etc/passwd'), null)
-  assert.equal(resolveMarkdownAssetPath('/en/../etc/passwd'), null)
-  assert.equal(resolveMarkdownAssetPath('/assets/docs.css'), null)
-  assert.equal(resolveMarkdownAssetPath('/favicon.svg'), null)
-  assert.equal(resolveMarkdownAssetPath('/en%2F..%2Fetc%2Fpasswd'), null)
-  assert.equal(resolveMarkdownAssetPath('/en/tools%2Fmcp/'), null)
-  assert.equal(resolveMarkdownAssetPath('/en/%2e%2e/secret'), null)
-  assert.equal(resolveMarkdownAssetPath('/en/foo\\bar'), null)
-  assert.equal(resolveMarkdownAssetPath('/en/foo%00bar'), null)
-  assert.equal(resolveMarkdownAssetPath('/en/foo\nbar'), null)
-})
-
-test('buildDiscoveryLinkHeader maps docs paths to llms.txt and locale service-doc entrypoints', () => {
-  assert.equal(
-    buildDiscoveryLinkHeader('/'),
-    '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
-  )
-  assert.equal(
-    buildDiscoveryLinkHeader('/en/tools/mcp/'),
-    '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
-  )
-  assert.equal(
-    buildDiscoveryLinkHeader('/zh-CN/tools/cli/'),
-    '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"',
-  )
-})
-
-test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks internal mirror paths', async () => {
-  const tmpOut = mkdtempSync(join(tmpdir(), 'maskrail-docs-worker-'))
-  try {
-    await buildDocs({ docsDir: REAL_DOCS_DIR, outDir: tmpOut })
-    const env = { ASSETS: createAssetFetcher(tmpOut) }
-
-    // GET / with Accept: text/markdown -> root mirror
-    const homeResponse = await docsWorker.fetch(
-      makeAssetRequest('/', { Accept: 'text/markdown' }),
-      env,
-    )
-    assert.equal(homeResponse.status, 200)
-    assert.equal(homeResponse.headers.get('content-type'), 'text/markdown; charset=utf-8')
-    assert.equal(homeResponse.headers.get('content-signal'), 'ai-train=yes, search=yes, ai-input=yes')
-    assert.equal(homeResponse.headers.get('cache-control'), 'public, max-age=300')
-    assert.match(homeResponse.headers.get('x-markdown-tokens'), /^\d+$/)
-    assert.equal(homeResponse.headers.get('x-robots-tag'), null)
-    assert.equal(
-      homeResponse.headers.get('link'),
-      '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
-    )
-    assertSecurityHeadersAndVary(homeResponse)
-    const homeBody = await homeResponse.text()
-    assert.match(homeBody, /^---\n/)
-    assert.match(homeBody, /^canonical: "https:\/\/doc\.maskrail\.com\/"/m)
-
-    // GET /en/tools/mcp/?cb=1 with Accept: text/markdown -> per-page mirror
-    const mcpResponse = await docsWorker.fetch(
-      makeAssetRequest('/en/tools/mcp/?cb=1', { Accept: 'text/markdown' }),
-      env,
-    )
-    assert.equal(mcpResponse.status, 200)
-    assert.equal(mcpResponse.headers.get('content-type'), 'text/markdown; charset=utf-8')
-    assert.equal(mcpResponse.headers.get('content-signal'), 'ai-train=yes, search=yes, ai-input=yes')
-    assert.match(mcpResponse.headers.get('x-markdown-tokens'), /^\d+$/)
-    assert.equal(mcpResponse.headers.get('x-robots-tag'), null)
-    assert.equal(
-      mcpResponse.headers.get('link'),
-      '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
-    )
-    assertSecurityHeadersAndVary(mcpResponse)
-    const mcpBody = await mcpResponse.text()
-    assert.match(mcpBody, /^canonical: "https:\/\/doc\.maskrail\.com\/en\/tools\/mcp\/"/m)
-    assert.match(mcpBody, /https:\/\/doc\.maskrail\.com\/en\/tools\/agent-setup\//)
-    assert.doesNotMatch(mcpBody, /\]\(\.\/[^)]*\.md\)/)
-
-    // HEAD with Accept: text/markdown -> empty body but token header intact
-    const headResponse = await docsWorker.fetch(
-      makeAssetRequest('/en/tools/mcp/', { Accept: 'text/markdown' }, 'HEAD'),
-      env,
-    )
-    assert.equal(headResponse.status, 200)
-    assert.equal(headResponse.headers.get('content-type'), 'text/markdown; charset=utf-8')
-    assert.match(headResponse.headers.get('x-markdown-tokens'), /^\d+$/)
-    assertSecurityHeadersAndVary(headResponse)
-    assert.equal(await headResponse.text(), '')
-
-    // GET with Accept: text/html -> untouched HTML asset plus injected headers
-    const htmlResponse = await docsWorker.fetch(
-      makeAssetRequest('/en/tools/mcp/', { Accept: 'text/html' }),
-      env,
-    )
-    assert.equal(htmlResponse.status, 200)
-    assert.match(htmlResponse.headers.get('content-type') ?? '', /text\/html/)
-    assert.equal(
-      htmlResponse.headers.get('link'),
-      '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
-    )
-    assertSecurityHeadersAndVary(htmlResponse)
-    assert.match(await htmlResponse.text(), /<html lang="en"/)
-
-    // Localized zh-CN page gets zh-CN service-doc Link header on both HTML and Markdown
-    const zhHtmlResponse = await docsWorker.fetch(
-      makeAssetRequest('/zh-CN/tools/cli/', { Accept: 'text/html' }),
-      env,
-    )
-    assert.equal(zhHtmlResponse.status, 200)
-    assert.equal(
-      zhHtmlResponse.headers.get('link'),
-      '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"',
-    )
-    const zhMdResponse = await docsWorker.fetch(
-      makeAssetRequest('/zh-CN/tools/cli/', { Accept: 'text/markdown' }),
-      env,
-    )
-    assert.equal(zhMdResponse.status, 200)
-    assert.equal(
-      zhMdResponse.headers.get('link'),
-      '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"',
-    )
-
-    // Direct external access to the internal mirror tree -> real 404
-    const blockedResponse = await docsWorker.fetch(
-      makeAssetRequest('/__md/en/tools/mcp/index.md'),
-      env,
-    )
-    assert.equal(blockedResponse.status, 404)
-    assert.equal(blockedResponse.headers.get('link'), null)
-    assertSecurityHeadersAndVary(blockedResponse)
-    assert.match(await blockedResponse.text(), /Page not found/)
-    const blockedTrailingSlash = await docsWorker.fetch(makeAssetRequest('/__MD/'), env)
-    assert.equal(blockedTrailingSlash.status, 404)
-    assertSecurityHeadersAndVary(blockedTrailingSlash)
-    for (const encodedPath of [
-      '/%5f%5fmd/en/tools/mcp/index.md',
-      '/%255f%255fmd/index.md',
-      '/a/..%2f__md/index.md',
-      '/__md%5cindex.md',
-      '/__md;v=1/index.md',
-      '/__md%00/index.md',
-    ]) {
-      const blockedBypass = await docsWorker.fetch(makeAssetRequest(encodedPath), env)
-      assert.equal(blockedBypass.status, 404, `expected 404 for ${encodedPath}`)
-      assertSecurityHeadersAndVary(blockedBypass)
-    }
-
-    // Non-negotiable methods and unknown routes stay on the HTML asset path
-    const postResponse = await docsWorker.fetch(
-      makeAssetRequest('/en/tools/mcp/', { Accept: 'text/markdown' }, 'POST'),
-      env,
-    )
-    assert.equal(postResponse.status, 200)
-    assert.match(postResponse.headers.get('content-type') ?? '', /text\/html/)
-    assertSecurityHeadersAndVary(postResponse)
-
-    const missingResponse = await docsWorker.fetch(
-      makeAssetRequest('/en/does-not-exist/', { Accept: 'text/markdown' }),
-      env,
-    )
-    assert.equal(missingResponse.status, 404)
-    assert.match(missingResponse.headers.get('content-type') ?? '', /text\/html/)
-    assert.equal(missingResponse.headers.get('link'), null)
-    assertSecurityHeadersAndVary(missingResponse)
-  } finally {
-    rmSync(tmpOut, { recursive: true, force: true })
-  }
-})

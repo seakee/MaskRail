@@ -37,9 +37,14 @@
   Cache-Control: public, max-age=3600
   X-Robots-Tag: noindex
 
-/__md/*
-  Content-Type: text/markdown; charset=utf-8
-  X-Robots-Tag: noindex
+/
+  Link: </llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"
+
+/en/
+  Link: </llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"
+
+/zh-CN/
+  Link: </llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"
 
 /.well-known/agent-skills/index.json
   Content-Type: application/json; charset=utf-8

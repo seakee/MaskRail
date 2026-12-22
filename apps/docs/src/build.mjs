@@ -280,29 +280,6 @@ function replaceDefTarget(rawDef, nextHref) {
   return `${rawDef.slice(0, colonIdx + 2)}${leadingWs}${formatted}${trailing}`
 }
 
-function escapeYamlString(value) {
-  const escaped = String(value)
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\r/g, '\\r')
-    .replace(/\n/g, '\\n')
-  return `"${escaped}"`
-}
-
-function formatMarkdownFrontmatter({ title, description, canonical, lang, llms }) {
-  return [
-    '---',
-    `title: ${escapeYamlString(title)}`,
-    `description: ${escapeYamlString(description)}`,
-    `canonical: ${escapeYamlString(canonical)}`,
-    `lang: ${escapeYamlString(lang)}`,
-    `llms: ${escapeYamlString(llms)}`,
-    '---',
-    '',
-    '',
-  ].join('\n')
-}
-
 const AGENT_SKILL_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 function unquoteYamlScalar(raw) {
@@ -912,7 +889,6 @@ export async function buildDocs({
     const searchIndex = []
     const sitemapEntries = []
     let pageCount = 0
-    let markdownMirrorsCount = 0
 
     for (const locale of LOCALES) {
       const ui = UI_TEXT[locale]
@@ -1037,33 +1013,6 @@ export async function buildDocs({
         writeFileSync(join(targetDir, 'index.html'), pageHtml, 'utf8')
         pageCount += 1
 
-        // Per-page clean Markdown mirror for Accept: text/markdown negotiation
-        const markdownMirrorBody = rewriteMarkdownDocLinks(
-          rawMarkdown,
-          sourceFile,
-          docsRoot,
-          siteUrl,
-          {
-            canonicalDocUrl: `${siteUrl}${current.url}`,
-            expandRefLinks: true,
-            stripHtmlComments: true,
-          },
-        ).trim()
-        const markdownMirror = `${formatMarkdownFrontmatter({
-          title: h1Title,
-          description,
-          canonical: `${siteUrl}${current.url}`,
-          lang: ui.langAttr,
-          llms: `${siteUrl}/llms.txt`,
-        })}${markdownMirrorBody}\n`
-        const mirrorDir =
-          current.slug === 'index'
-            ? join(distRoot, '__md', locale)
-            : join(distRoot, '__md', locale, current.slug)
-        mkdirSync(mirrorDir, { recursive: true })
-        writeFileSync(join(mirrorDir, 'index.md'), markdownMirror, 'utf8')
-        markdownMirrorsCount += 1
-
         searchIndex.push({
           locale,
           url: current.url,
@@ -1170,19 +1119,6 @@ ${renderLlmsSectionLinks('zh-CN')}
 `
     writeFileSync(join(distRoot, 'llms.txt'), llmsTxt, 'utf8')
 
-    // Root gateway Markdown mirror for Accept: text/markdown negotiation
-    const rootMarkdownMirror = `${formatMarkdownFrontmatter({
-      title: 'MaskRail Documentation',
-      description:
-        'Open-source local-first redaction engine and developer documentation for text, image, and PDF sanitization in browsers, Node.js, CLI, and MCP.',
-      canonical: `${siteUrl}/`,
-      lang: 'en',
-      llms: `${siteUrl}/llms.txt`,
-    })}${llmsTxt.trim()}\n`
-    mkdirSync(join(distRoot, '__md'), { recursive: true })
-    writeFileSync(join(distRoot, '__md', 'index.md'), rootMarkdownMirror, 'utf8')
-    markdownMirrorsCount += 1
-
     const buildLocaleLlmsFull = (locale, outRelPath, headingTitle, introLine) => {
       const flatNav = SIDEBAR[locale].flatMap((group) => group.items)
       const sections = flatNav.map((item) => {
@@ -1288,7 +1224,6 @@ ${renderLlmsSectionLinks('zh-CN')}
       pageCount,
       searchEntries: searchIndex.length,
       sitemapCount: sitemapEntries.length,
-      markdownMirrorsCount,
       agentSkillsCount: agentSkills.length,
       outDir: distRoot,
     }

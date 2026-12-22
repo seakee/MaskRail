@@ -1,26 +1,9 @@
 {
   "name": "maskrail-docs",
-  "main": "./src/worker.mjs",
   "compatibility_date": "2026-11-26",
   "assets": {
     "directory": "./dist",
-    "binding": "ASSETS",
-    "not_found_handling": "404-page",
-    "run_worker_first": [
-      "/*",
-      "!/assets/*",
-      "!/favicon.svg",
-      "!/robots.txt",
-      "!/sitemap.xml",
-      "!/search-index.json",
-      "!/llms.txt",
-      "!/llms-full.txt",
-      "!/zh-CN/llms-full.txt",
-      "!/agent-setup.md",
-      "!/zh-CN/agent-setup.md",
-      "!/ff3c445dfed489415f64a446ff1d7adf.txt",
-      "!/.well-known/agent-skills/*"
-    ]
+    "not_found_handling": "404-page"
   },
   "preview_urls": true
 }
