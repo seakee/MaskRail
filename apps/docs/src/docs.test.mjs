@@ -64,7 +64,11 @@ function createAssetFetcher(distDir) {
             : candidate.endsWith('.md')
               ? 'text/markdown; charset=utf-8'
               : 'text/plain; charset=utf-8'
-          return new Response(body, { status: 200, headers: { 'Content-Type': contentType } })
+          const responseHeaders = { 'Content-Type': contentType }
+          if (candidate.startsWith('__md/') || candidate.startsWith('__md\\')) {
+            responseHeaders['X-Robots-Tag'] = 'noindex'
+          }
+          return new Response(body, { status: 200, headers: responseHeaders })
         }
       }
       const notFound = join(distDir, '404.html')
@@ -404,6 +408,7 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
     assert.equal(homeResponse.headers.get('content-signal'), 'ai-train=yes, search=yes, ai-input=yes')
     assert.equal(homeResponse.headers.get('cache-control'), 'public, max-age=300')
     assert.match(homeResponse.headers.get('x-markdown-tokens'), /^\d+$/)
+    assert.equal(homeResponse.headers.get('x-robots-tag'), null)
     assertSecurityHeadersAndVary(homeResponse)
     const homeBody = await homeResponse.text()
     assert.match(homeBody, /^---\n/)
@@ -418,6 +423,7 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
     assert.equal(mcpResponse.headers.get('content-type'), 'text/markdown; charset=utf-8')
     assert.equal(mcpResponse.headers.get('content-signal'), 'ai-train=yes, search=yes, ai-input=yes')
     assert.match(mcpResponse.headers.get('x-markdown-tokens'), /^\d+$/)
+    assert.equal(mcpResponse.headers.get('x-robots-tag'), null)
     assertSecurityHeadersAndVary(mcpResponse)
     const mcpBody = await mcpResponse.text()
     assert.match(mcpBody, /^canonical: "https:\/\/doc\.maskrail\.com\/en\/tools\/mcp\/"/m)

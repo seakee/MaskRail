@@ -223,6 +223,7 @@ async function buildMirrorResponse(request, mirrorResponse) {
   headers.delete('content-encoding')
   headers.delete('content-length')
   headers.delete('etag')
+  headers.delete('x-robots-tag')
 
   return new Response(request.method === 'HEAD' ? null : buffer, {
     status: 200,
