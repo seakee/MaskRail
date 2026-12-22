@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { buildDocs, rewriteMarkdownDocLinks } from './build.mjs'
 import docsWorker, {
   SECURITY_HEADERS,
+  buildDiscoveryLinkHeader,
   prefersMarkdown,
   resolveMarkdownAssetPath,
 } from './worker.mjs'
@@ -392,6 +393,21 @@ test('resolveMarkdownAssetPath maps documentation routes and rejects unsafe path
   assert.equal(resolveMarkdownAssetPath('/en/foo\nbar'), null)
 })
 
+test('buildDiscoveryLinkHeader maps docs paths to llms.txt and locale service-doc entrypoints', () => {
+  assert.equal(
+    buildDiscoveryLinkHeader('/'),
+    '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
+  )
+  assert.equal(
+    buildDiscoveryLinkHeader('/en/tools/mcp/'),
+    '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
+  )
+  assert.equal(
+    buildDiscoveryLinkHeader('/zh-CN/tools/cli/'),
+    '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"',
+  )
+})
+
 test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks internal mirror paths', async () => {
   const tmpOut = mkdtempSync(join(tmpdir(), 'maskrail-docs-worker-'))
   try {
@@ -409,6 +425,10 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
     assert.equal(homeResponse.headers.get('cache-control'), 'public, max-age=300')
     assert.match(homeResponse.headers.get('x-markdown-tokens'), /^\d+$/)
     assert.equal(homeResponse.headers.get('x-robots-tag'), null)
+    assert.equal(
+      homeResponse.headers.get('link'),
+      '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
+    )
     assertSecurityHeadersAndVary(homeResponse)
     const homeBody = await homeResponse.text()
     assert.match(homeBody, /^---\n/)
@@ -424,6 +444,10 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
     assert.equal(mcpResponse.headers.get('content-signal'), 'ai-train=yes, search=yes, ai-input=yes')
     assert.match(mcpResponse.headers.get('x-markdown-tokens'), /^\d+$/)
     assert.equal(mcpResponse.headers.get('x-robots-tag'), null)
+    assert.equal(
+      mcpResponse.headers.get('link'),
+      '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
+    )
     assertSecurityHeadersAndVary(mcpResponse)
     const mcpBody = await mcpResponse.text()
     assert.match(mcpBody, /^canonical: "https:\/\/doc\.maskrail\.com\/en\/tools\/mcp\/"/m)
@@ -448,8 +472,32 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
     )
     assert.equal(htmlResponse.status, 200)
     assert.match(htmlResponse.headers.get('content-type') ?? '', /text\/html/)
+    assert.equal(
+      htmlResponse.headers.get('link'),
+      '</llms.txt>; rel="describedby"; type="text/plain", </en/>; rel="service-doc"; type="text/html"',
+    )
     assertSecurityHeadersAndVary(htmlResponse)
     assert.match(await htmlResponse.text(), /<html lang="en"/)
+
+    // Localized zh-CN page gets zh-CN service-doc Link header on both HTML and Markdown
+    const zhHtmlResponse = await docsWorker.fetch(
+      makeAssetRequest('/zh-CN/tools/cli/', { Accept: 'text/html' }),
+      env,
+    )
+    assert.equal(zhHtmlResponse.status, 200)
+    assert.equal(
+      zhHtmlResponse.headers.get('link'),
+      '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"',
+    )
+    const zhMdResponse = await docsWorker.fetch(
+      makeAssetRequest('/zh-CN/tools/cli/', { Accept: 'text/markdown' }),
+      env,
+    )
+    assert.equal(zhMdResponse.status, 200)
+    assert.equal(
+      zhMdResponse.headers.get('link'),
+      '</llms.txt>; rel="describedby"; type="text/plain", </zh-CN/>; rel="service-doc"; type="text/html"',
+    )
 
     // Direct external access to the internal mirror tree -> real 404
     const blockedResponse = await docsWorker.fetch(
@@ -457,6 +505,7 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
       env,
     )
     assert.equal(blockedResponse.status, 404)
+    assert.equal(blockedResponse.headers.get('link'), null)
     assertSecurityHeadersAndVary(blockedResponse)
     assert.match(await blockedResponse.text(), /Page not found/)
     const blockedTrailingSlash = await docsWorker.fetch(makeAssetRequest('/__MD/'), env)
@@ -490,6 +539,7 @@ test('docsWorker negotiates Markdown mirrors, falls back to HTML, and blocks int
     )
     assert.equal(missingResponse.status, 404)
     assert.match(missingResponse.headers.get('content-type') ?? '', /text\/html/)
+    assert.equal(missingResponse.headers.get('link'), null)
     assertSecurityHeadersAndVary(missingResponse)
   } finally {
     rmSync(tmpOut, { recursive: true, force: true })

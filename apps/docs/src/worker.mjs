@@ -191,6 +191,17 @@ export function appendVaryAccept(existing) {
 }
 
 /**
+ * Build RFC 8288 / RFC 9727 Link header values pointing agents to /llms.txt
+ * (`describedby`) and the matching documentation landing page (`service-doc`).
+ */
+export function buildDiscoveryLinkHeader(pathname) {
+  const collapsed = `/${String(pathname ?? '/')}`.replace(/\/{2,}/g, '/')
+  const firstSegment = collapsed.split('/').filter(Boolean)[0] ?? ''
+  const docsEntry = firstSegment.toLowerCase() === 'zh-cn' ? '/zh-CN/' : '/en/'
+  return `</llms.txt>; rel="describedby"; type="text/plain", <${docsEntry}>; rel="service-doc"; type="text/html"`
+}
+
+/**
  * Clone an asset response's headers and attach `SECURITY_HEADERS`, `Vary: Accept`
  * (merged with any existing tokens), and optional per-route overrides.
  */
@@ -211,7 +222,7 @@ async function fetchMirror(env, url, mdPath) {
   return env.ASSETS.fetch(new Request(mirrorUrl.toString(), { method: 'GET' }))
 }
 
-async function buildMirrorResponse(request, mirrorResponse) {
+async function buildMirrorResponse(request, mirrorResponse, pathname) {
   const buffer = await mirrorResponse.arrayBuffer()
   const tokens = Math.floor(buffer.byteLength / 4)
   const headers = applyResponseHeaders(mirrorResponse, {
@@ -224,6 +235,7 @@ async function buildMirrorResponse(request, mirrorResponse) {
   headers.delete('content-length')
   headers.delete('etag')
   headers.delete('x-robots-tag')
+  headers.append('Link', buildDiscoveryLinkHeader(pathname))
 
   return new Response(request.method === 'HEAD' ? null : buffer, {
     status: 200,
@@ -263,7 +275,7 @@ export default {
     if (mdPath && prefersMarkdown(request.headers.get('accept'))) {
       const mirrorResponse = await fetchMirror(env, url, mdPath)
       if (mirrorResponse.status === 200) {
-        return buildMirrorResponse(request, mirrorResponse)
+        return buildMirrorResponse(request, mirrorResponse, url.pathname)
       }
       if (typeof mirrorResponse.body?.cancel === 'function') {
         await mirrorResponse.body.cancel().catch(() => {})
@@ -273,10 +285,14 @@ export default {
     }
 
     const assetResponse = await env.ASSETS.fetch(request)
+    const headers = applyResponseHeaders(assetResponse)
+    if (assetResponse.status === 200) {
+      headers.append('Link', buildDiscoveryLinkHeader(url.pathname))
+    }
     return new Response(assetResponse.body, {
       status: assetResponse.status,
       statusText: assetResponse.statusText,
-      headers: applyResponseHeaders(assetResponse),
+      headers,
     })
   },
 }
